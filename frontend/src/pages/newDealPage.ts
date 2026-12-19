@@ -309,9 +309,7 @@ async function prefillFromOffering(root: HTMLElement, form: HTMLFormElement, off
   }
   try {
     const offering = await getRadarOffering(offeringId);
-    const securityType = /safe/i.test(offering.securityType || '') ? 'SAFE'
-      : /note|debt/i.test(offering.securityType || '') ? 'NOTE'
-        : /stock|equity|share/i.test(offering.securityType || '') ? 'EQUITY' : 'UNKNOWN';
+    const securityType = diligenceSecurityType(offering.securityType);
     const fields: Record<string, string> = {
       radarCompanyId: String(offering.radarCompanyId || ''),
       offeringDiscoveryId: String(offering.id),

@@ -46,9 +46,9 @@ public final class RobotsRules {
     private static boolean matches(String pattern, String value, boolean exact) {
         int p = 0, v = 0, star = -1, restart = 0;
         while (v < value.length()) {
-            if (p == pattern.length()) return !exact;
-            if (pattern.charAt(p) == '*') { star = p++; restart = v; }
-            else if (pattern.charAt(p) == value.charAt(v)) { p++; v++; }
+            if (p == pattern.length() && !exact) return true;
+            if (p < pattern.length() && pattern.charAt(p) == '*') { star = p++; restart = v; }
+            else if (p < pattern.length() && pattern.charAt(p) == value.charAt(v)) { p++; v++; }
             else if (star >= 0) { p = star + 1; v = ++restart; }
             else return false;
         }

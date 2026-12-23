@@ -270,7 +270,7 @@ class RadarPostgresIntegrationTest {
                         + "0002077777-26-000001-index.html",
                 "0002077777-26-000001", "020-77771", "C", LocalDate.of(2026, 8, 25),
                 "Crowd SAFE", new BigDecimal("100"), new BigDecimal("100000"),
-                new BigDecimal("1235000"), "$12M cap", LocalDate.of(2026, 12, 31),
+                new BigDecimal("1235000"), "$12M cap", LocalDate.now().plusDays(90),
                 new BigDecimal("640000"), "TEST", Map.of());
         long offeringId = offeringStore.upsert(offeringCandidate,
                 new Match(company.id(), MatchStatus.CONFIRMED, 100, "Exact identity match.")).offering().id();
@@ -282,7 +282,7 @@ class RadarPostgresIntegrationTest {
                 "https://wefunder.com/postgres-diligence", "SEC_OFFERING_URL", 100, CampaignStatus.ACTIVE,
                 "Postgres Diligence Co", "Crowd SAFE", new BigDecimal("100"), null, null,
                 new BigDecimal("12000000"), null, new BigDecimal("100000"), new BigDecimal("1235000"),
-                new BigDecimal("640000"), 814, LocalDate.of(2026, 12, 31), "Postgres Diligence",
+                new BigDecimal("640000"), 814, LocalDate.now().plusDays(90), "Postgres Diligence",
                 Map.of("amountRaised", "640000"), "campaign-one", now, now);
         diligenceStore.upsertCampaign(firstCampaign);
         diligenceStore.upsertCampaign(new PlatformCampaign(null, offeringId, "WEFUNDER",
@@ -367,7 +367,7 @@ class RadarPostgresIntegrationTest {
                         + accession + "-index.html",
                 accession, fileNumber, form, date, "Crowd SAFE", new java.math.BigDecimal("100"),
                 new java.math.BigDecimal("100000"), new java.math.BigDecimal("500000"), null,
-                java.time.LocalDate.of(2026, 12, 31), null, "TEST", java.util.Map.of("form", form));
+                java.time.LocalDate.now().plusDays(90), null, "TEST", java.util.Map.of("form", form));
     }
 
     @Test

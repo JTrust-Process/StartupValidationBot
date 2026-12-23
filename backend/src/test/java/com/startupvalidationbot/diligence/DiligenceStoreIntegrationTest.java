@@ -29,6 +29,11 @@ import com.startupvalidationbot.offering.OfferingStore;
 @SpringBootTest
 @Transactional
 class DiligenceStoreIntegrationTest {
+    // OfferingStore derives ACTIVE/ENDED from the deadline against the system clock at upsert time,
+    // so fixture dates are anchored to today instead of fixed calendar days that expire.
+    private static final LocalDate TODAY = LocalDate.now();
+    private static final LocalDate FIXTURE_DEADLINE = TODAY.plusDays(23);
+
     @Autowired DiligenceStore store;
     @Autowired OfferingStore offerings;
     @Autowired JdbcTemplate jdbc;
@@ -82,7 +87,7 @@ class DiligenceStoreIntegrationTest {
     @Test
     void selectionUsesDiligenceAgeIncludesUnresolvedAndExcludesTerminalRows() {
         long companyId = company();
-        LocalDateTime now = LocalDateTime.of(2026, 10, 6, 8, 0);
+        LocalDateTime now = TODAY.atTime(8, 0);
         var ids = new java.util.ArrayList<Long>();
         for (int i = 1; i <= 100; i++) {
             Candidate c = candidate();
@@ -186,7 +191,7 @@ class DiligenceStoreIntegrationTest {
         long companyId = company();
         long offeringId = offerings.upsert(candidate(), new Match(companyId, MatchStatus.LIKELY, 60, "investigate")).offering().id();
         store.savePacket(packet(companyId, offeringId, "triage-blocked"));
-        LocalDateTime now = LocalDateTime.of(2026, 10, 8, 16, 0);
+        LocalDateTime now = TODAY.atTime(16, 0);
         jdbc.update("UPDATE radar_offerings SET provenance='SEC_EDGAR',deadline=?,raw_facts_json=?,last_diligence_attempt_at=? WHERE id=?",
                 now.plusDays(2).toLocalDate(), "{\"_issuerCampaign.fetchStatus\":\"HTTP_403\"}", now.minusDays(20), offeringId);
         jdbc.update("UPDATE radar_offering_filings SET filing_type='C/A',filing_date=? WHERE offering_id=?", now.minusDays(1).toLocalDate(), offeringId);
@@ -207,7 +212,7 @@ class DiligenceStoreIntegrationTest {
         long companyId = company();
         long offeringId = offerings.upsert(candidate(), new Match(companyId, MatchStatus.CONFIRMED, 95, "matched")).offering().id();
         long packetId = store.savePacket(packet(companyId, offeringId, "triage-lifecycle")).id();
-        LocalDateTime now = LocalDateTime.of(2026, 10, 8, 16, 0);
+        LocalDateTime now = TODAY.atTime(16, 0);
         var before = store.find(packetId).orElseThrow();
         var facts = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(jdbc.queryForObject(
                 "SELECT raw_facts_json FROM radar_offerings WHERE id=?", String.class, offeringId));
@@ -227,7 +232,7 @@ class DiligenceStoreIntegrationTest {
         return new PlatformCampaign(null, offeringId, "WEFUNDER", "https://wefunder.com/acme", source,
                 100, CampaignStatus.ACTIVE, "Acme Technologies, Inc.", "Crowd SAFE", new BigDecimal("100"),
                 null, null, new BigDecimal("12000000"), null, new BigDecimal("100000"),
-                new BigDecimal("1235000"), new BigDecimal("640000"), 814, LocalDate.of(2026, 10, 31),
+                new BigDecimal("1235000"), new BigDecimal("640000"), 814, FIXTURE_DEADLINE,
                 "Acme Energy", Map.of("amountRaised", "640000"), fingerprint, now, now);
     }
 
@@ -247,7 +252,7 @@ class DiligenceStoreIntegrationTest {
         return new Candidate("Acme Technologies, Inc.", "0001234567", "https://acme.example", "Wefunder",
                 "Wefunder Portal LLC", null, "https://wefunder.com/acme", "https://www.sec.gov/example",
                 "0001234567-26-000001", "020-1", "C", LocalDate.now(), "Crowd SAFE", new BigDecimal("100"),
-                new BigDecimal("100000"), new BigDecimal("1235000"), "$12M cap", LocalDate.of(2026, 10, 31),
+                new BigDecimal("100000"), new BigDecimal("1235000"), "$12M cap", FIXTURE_DEADLINE,
                 new BigDecimal("640000"), "TEST", Map.of());
     }
 }

@@ -120,6 +120,6 @@ class OfferingStoreIntegrationTest {
                 "https://www.sec.gov/Archives/edgar/data/1234567/" + accession.replace("-", "") + "/" + accession + "-index.html",
                 accession, fileNumber, form, filingDate, "Crowd SAFE", new BigDecimal("100"),
                 new BigDecimal("100000"), new BigDecimal("500000"), null,
-                LocalDate.of(2026, 12, 31), null, "TEST", Map.of("form", form));
+                LocalDate.now().plusDays(90), null, "TEST", Map.of("form", form));
     }
 }

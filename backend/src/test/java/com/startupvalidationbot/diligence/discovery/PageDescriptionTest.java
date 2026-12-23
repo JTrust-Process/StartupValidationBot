@@ -1,8 +1,16 @@
 package com.startupvalidationbot.diligence.discovery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+
+import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.startupvalidationbot.offering.ExplicitCampaignLinks;
 
 class PageDescriptionTest {
     @Test
@@ -52,5 +60,41 @@ class PageDescriptionTest {
         assertThat(PageDescription.combine("Acme Robotics, Inc.", "Acme Robotics.", null)).isNull();
         assertThat(PageDescription.combine("Acme", "Robots for warehouse picking.", "Robots for warehouse picking."))
                 .isEqualTo("Robots for warehouse picking.");
+    }
+
+    /** Full 1 MB pages, the most the reader accepts. Each of these overflowed the stack or ran for minutes. */
+    @ParameterizedTest
+    @ValueSource(strings = { "<!--", "<svg>", "<title>", "<h1>", "<script>", "<noscript>", "<", "<a ", "<a href=\"",
+            "<a href='x' ", "<meta ", "<meta content='", "<meta content=a ", "</", "</title", "&lt;", "a ", "a.", "a@" })
+    void hostilePagesAreReadQuickly(String repeated) {
+        String filler = repeated.repeat(1_000_000 / repeated.length());
+        for (String html : List.of(filler, "<title>" + filler + "</title>", "<h1>" + filler,
+                "<meta name='description' content=" + filler + ">", "<meta name='description' content=\"" + filler + "\">")) {
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+                PageDescription.from(html);
+                ExplicitCampaignLinks.outboundAnchors(html);
+            });
+        }
+    }
+
+    @Test
+    void readsUnquotedAttributesAndTextBeforeABrokenEnding() {
+        assertThat(PageDescription.from("<META NAME=description content=\"We build drones for farms\"><!-- never closed"))
+                .isEqualTo("We build drones for farms.");
+        assertThat(PageDescription.from("<svg><title>Icon</title></svg><title>Bridge inspection drones</title>"))
+                .isEqualTo("Bridge inspection drones.");
+    }
+
+    @Test
+    void pageTextCannotPutALinkInTheEmail() {
+        assertThat(PageDescription.from("<meta name='description' content='Your account is locked. "
+                + "Sign in at https&#58;//evil.example/login or evil.example'>"))
+                .isEqualTo("Your account is locked. Sign in at or evil example.");
+    }
+
+    @Test
+    void aSloganIsNotADescription() {
+        assertThat(PageDescription.combine("Acme", "Welcome to our official website. The future starts here.")).isNull();
+        assertThat(PageDescription.combine("Acme", "Connect all payment apps, seamlessly.")).isNotNull();
     }
 }

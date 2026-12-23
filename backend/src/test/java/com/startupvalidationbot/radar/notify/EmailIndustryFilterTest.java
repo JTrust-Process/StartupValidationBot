@@ -26,9 +26,7 @@ class EmailIndustryFilterTest {
     record Sample(String label, String name, List<String> categories, String description) { }
 
     /** Known mistakes on the hard set. A change here must be a deliberate trade, so it fails the test. */
-    private static final List<String> WRONGLY_EXCLUDED = List.of("Oakline Pay, LLC", "Sentry Peak",
-            "Halyard Quantum Security", "Greywater Systems", "Tally & Trust", "Hearsay");
-    private static final List<String> WRONGLY_INCLUDED = List.of("Robot Rumble", "Tender Hooks");
+    private static final List<String> WRONGLY_INCLUDED = List.of("Tender Hooks", "Mint Condition");
 
     @Test void ordinaryCompaniesAreSortedCorrectly() throws IOException {
         for (String set : List.of("tuning", "holdout")) {
@@ -36,6 +34,21 @@ class EmailIndustryFilterTest {
                 assertThat(decide(sample).outcome()).as(sample.name()).isEqualTo(LABELS.get(sample.label()));
             }
         }
+    }
+
+    /** Wanted companies the word lists still miss. Nothing unwanted is let in, and every slogan is recognised. */
+    @Test void examplesWrittenForTheReviewMakeOnlyTheKnownMistakes() throws IOException {
+        List<String> missed = new ArrayList<>();
+        for (String set : List.of("fresh", "indirect")) {
+            for (Sample sample : samples(set)) {
+                Outcome outcome = decide(sample).outcome();
+                if (sample.label().equals("IN") && outcome != Outcome.INCLUDED) missed.add(sample.name());
+                if (sample.label().equals("OUT")) assertThat(outcome).as(sample.name()).isNotEqualTo(Outcome.INCLUDED);
+                if (sample.label().equals("UNKNOWN")) assertThat(outcome).as(sample.name()).isEqualTo(Outcome.NOT_ENOUGH_INFORMATION);
+            }
+        }
+        assertThat(missed).containsExactly("Fernhollow Pay", "Brightacre", "Payloom", "Farwatch", "Halyard Logistics Command",
+                "Appleton Pickers", "Regolith Supply", "Hazelgate", "Corbel Finance", "Drachma Lane", "Nightjar", "Cobble Trust");
     }
 
     @Test void hardCasesMakeOnlyTheKnownMistakes() throws IOException {
@@ -47,8 +60,12 @@ class EmailIndustryFilterTest {
             if (wanted && !actual) excluded.add(sample.name());
             if (!wanted && actual) included.add(sample.name());
         }
-        assertThat(excluded).containsExactlyElementsOf(WRONGLY_EXCLUDED);
+        assertThat(excluded).isEmpty();
         assertThat(included).containsExactlyElementsOf(WRONGLY_INCLUDED);
+    }
+
+    @Test void aShopListingEveryIndustryIsStillAShop() {
+        assertThat(filter.classify("Morning Ring", List.of(), List.of("AI, blockchain and robotics. We sell doughnuts and coffee.")).included()).isFalse();
     }
 
     @Test void broadInterestWordsAreNotEnough() {

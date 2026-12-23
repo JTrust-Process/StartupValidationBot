@@ -14,6 +14,7 @@ import com.startupvalidationbot.offering.OfferingDomain.Status;
 import com.startupvalidationbot.radar.ContentHash;
 import com.startupvalidationbot.radar.notify.EmailEligibilityService;
 import com.startupvalidationbot.radar.notify.EmailIndustryFilter.Decision;
+import com.startupvalidationbot.radar.source.PlainText;
 
 @Service
 public class DiligenceNotificationService {
@@ -38,13 +39,13 @@ public class DiligenceNotificationService {
                 || packet.status() != com.startupvalidationbot.diligence.DiligenceDomain.PacketStatus.READY
                 || !belongsInEmail(packet)) return false;
         String fingerprint = ContentHash.sha256("DILIGENCE_READY|" + packet.offeringId());
-        String subject = "Startup Intelligence - Diligence ready: " + packet.companyName();
+        String subject = "Startup Intelligence - Diligence ready: " + name(packet);
         String disclaimer = "Research only. Not an investment recommendation.";
-        String text = packet.companyName() + " has a public-evidence diligence packet ready for review.\n\n"
+        String text = name(packet) + " has a public-evidence diligence packet ready for review.\n\n"
                 + "Platform: " + packet.platform() + "\nSecurity: " + value(packet.securityType())
                 + "\nMinimum: " + value(packet.minimumInvestment()) + "\nDiligence: READY\n\n"
                 + "Review: " + appUrl.replace("#/radar", "#/review/" + packet.id()) + "\n\n" + disclaimer;
-        String html = "<h1>Diligence ready: " + escape(packet.companyName()) + "</h1><p>Platform: "
+        String html = "<h1>Diligence ready: " + escape(name(packet)) + "</h1><p>Platform: "
                 + escape(packet.platform()) + "</p><p>Security: " + escape(value(packet.securityType()))
                 + "</p><p><a href=\"" + escape(appUrl.replace("#/radar", "#/review/" + packet.id()))
                 + "\">Review diligence</a></p><p>" + disclaimer + "</p>";
@@ -66,12 +67,12 @@ public class DiligenceNotificationService {
         FilingNotice notice = FilingNotice.of(offering.filingType());
         String filing = "Latest SEC filing: " + (notice.known() ? "Form " + offering.filingType().trim() : "not established")
                 + (offering.filingDate() == null ? "" : ", filed " + offering.filingDate());
-        String subject = "Startup Intelligence - " + notice.heading() + ": " + packet.companyName();
-        String text = packet.companyName() + " " + notice.sentence() + "\n\n" + filing
+        String subject = "Startup Intelligence - " + notice.heading() + ": " + name(packet);
+        String text = name(packet) + " " + notice.sentence() + "\n\n" + filing
                 + "\nPlatform: " + value(packet.platform()) + "\nSecurity: " + value(packet.securityType())
                 + "\nReview: " + reviewUrl(packet.id()) + "\n\nResearch only. Not an investment recommendation.";
-        String html = "<h1>" + notice.heading() + ": " + escape(packet.companyName()) + "</h1><p>"
-                + escape(packet.companyName()) + " " + notice.sentence() + "</p><p>" + escape(filing)
+        String html = "<h1>" + notice.heading() + ": " + escape(name(packet)) + "</h1><p>"
+                + escape(name(packet)) + " " + notice.sentence() + "</p><p>" + escape(filing)
                 + "</p><p>Platform: " + escape(value(packet.platform())) + "</p><p>Security: "
                 + escape(value(packet.securityType()))
                 + "</p><p><a href=\"" + escape(reviewUrl(packet.id())) + "\">Review public evidence</a></p>"
@@ -86,11 +87,11 @@ public class DiligenceNotificationService {
                 || !belongsInEmail(packet)) return false;
         String fingerprint = ContentHash.sha256("MATERIAL_OFFERING_CHANGE|" + current.offeringId() + "|"
                 + current.sourceFingerprint());
-        String subject = "Startup Intelligence - Offering changed: " + packet.companyName();
-        String text = packet.companyName() + " has a material public offering change.\n\n"
+        String subject = "Startup Intelligence - Offering changed: " + name(packet);
+        String text = name(packet) + " has a material public offering change.\n\n"
                 + changeSummary(previous, current) + "\nReview: " + reviewUrl(packet.id())
                 + "\n\nResearch only. Not an investment recommendation.";
-        String html = "<h1>Offering changed: " + escape(packet.companyName()) + "</h1><p>"
+        String html = "<h1>Offering changed: " + escape(name(packet)) + "</h1><p>"
                 + escape(changeSummary(previous, current)) + "</p><p><a href=\"" + escape(reviewUrl(packet.id()))
                 + "\">Review diligence</a></p><p>Research only. Not an investment recommendation.</p>";
         return store.queueNotification("MATERIAL_OFFERING_CHANGE", "OFFERING", current.offeringId(), fingerprint,
@@ -147,6 +148,7 @@ public class DiligenceNotificationService {
         }
     }
 
+    private static String name(Packet packet) { return PlainText.withoutLinks(packet.companyName()); }
     private String reviewUrl(long packetId) { return appUrl.replace("#/radar", "#/review/" + packetId); }
     private static boolean comparableBaseline(PlatformCampaign previous, PlatformCampaign current) {
         return previous != null && current != null

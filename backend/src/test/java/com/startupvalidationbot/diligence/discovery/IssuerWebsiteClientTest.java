@@ -10,11 +10,14 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpHeaders;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+
+import com.startupvalidationbot.radar.source.TimeLimit;
 
 class IssuerWebsiteClientTest {
     private record Reply(int status, String header, String body) { }
@@ -63,5 +66,17 @@ class IssuerWebsiteClientTest {
         FakeClient client = new FakeClient(Map.of("https://acme.example/", new Reply(302, "https://other.example/", "")));
         assertThatThrownBy(() -> client.homepage("https://acme.example/")).hasMessageContaining("cross-host");
         assertThat(client.requested).noneMatch(url -> url.contains("other.example"));
+    }
+
+    @Test
+    void oneLimitCoversTheWholePage() {
+        IssuerWebsiteClient slow = new IssuerWebsiteClient(Duration.ofMillis(300)) {
+            @Override URI require(String value) { return URI.create(value); }
+            @Override HttpResponse<InputStream> request(URI uri) throws InterruptedException {
+                Thread.sleep(60_000);
+                throw new AssertionError("should have been stopped");
+            }
+        };
+        assertThatThrownBy(() -> slow.homepage("https://acme.example/")).isInstanceOf(TimeLimit.Exceeded.class);
     }
 }

@@ -14,9 +14,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.startupvalidationbot.radar.source.TimeLimit;
+
 @Component
 public class PlatformHttpClient {
+    private static final Duration PAGE_LIMIT = Duration.ofSeconds(60);
     private final HttpClient client;
+    private final Duration pageLimit;
     private final int maxBytes;
     private final long intervalNanos;
     private final Map<String, Long> nextRequestAt = new ConcurrentHashMap<>();
@@ -39,12 +43,26 @@ public class PlatformHttpClient {
     }
 
     PlatformHttpClient(int maxBytes, double requestsPerSecond, HttpClient client) {
+        this(maxBytes, requestsPerSecond, client, PAGE_LIMIT);
+    }
+
+    PlatformHttpClient(int maxBytes, double requestsPerSecond, HttpClient client, Duration pageLimit) {
+        this.pageLimit = pageLimit;
         this.maxBytes = Math.max(50_000, Math.min(maxBytes, 3_000_000));
         this.intervalNanos = (long) (1_000_000_000d / Math.max(0.1, Math.min(requestsPerSecond, 1.0)));
         this.client = client;
     }
 
+    /** Reads the page, its robots rules and one retry within one overall time limit. */
     public String get(String platform, URI uri) {
+        try {
+            return TimeLimit.call(pageLimit, () -> read(platform, uri));
+        } catch (TimeLimit.Exceeded error) {
+            throw new FetchFailure("TIMEOUT", error.getMessage());
+        }
+    }
+
+    private String read(String platform, URI uri) {
         URI safe = PlatformUrlPolicy.require(platform, uri.toString());
         if (rateLimitedUntil.getOrDefault(platform, 0L) > System.currentTimeMillis())
             throw new FetchFailure("HTTP_429_CACHED", "Platform rate limit remains active; no new public request attempted");

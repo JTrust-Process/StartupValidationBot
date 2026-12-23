@@ -9,15 +9,26 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 import com.startupvalidationbot.radar.source.PublicSourceUrlPolicy;
 import com.startupvalidationbot.radar.source.SourceFetchException;
+import com.startupvalidationbot.radar.source.TimeLimit;
 
 /** At most one homepage, with robots checks and same-site HTTPS redirects only. */
 @Component
 public class IssuerWebsiteClient {
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER).build();
+    private static final Duration PAGE_LIMIT = Duration.ofSeconds(30);
+    private final Duration limit;
     private long lastRequest;
 
+    public IssuerWebsiteClient() { this(PAGE_LIMIT); }
+    IssuerWebsiteClient(Duration limit) { this.limit = limit; }
+
+    /** Reads the page, its robots rules and any redirects within one overall time limit. */
     public String homepage(String website) {
+        return TimeLimit.call(limit, () -> read(website));
+    }
+
+    private String read(String website) {
         try {
             URI uri = require(website);
             String rules = robots(uri);

@@ -2,31 +2,28 @@ package com.startupvalidationbot.diligence.discovery;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.web.util.HtmlUtils;
+
+import com.startupvalidationbot.radar.notify.VagueText;
+import com.startupvalidationbot.radar.source.HtmlScanner;
+import com.startupvalidationbot.radar.source.PlainText;
 
 /**
  * What a company says it does, in its own words, from a page the bot has already fetched.
  *
  * SEC crowdfunding filings carry no business description in their readable form; it is only in PDF
  * exhibits. The issuer's homepage and campaign page usually say it in their title, description or heading.
+ * Pages are untrusted, so patterns here only ever see short, already cut text.
  */
 public final class PageDescription {
     private static final int MAX_LENGTH = 400;
-    private static final int MIN_WORDS_BESIDES_NAME = 3;
-    private static final Pattern NOT_CONTENT = Pattern.compile(
-            "(?is)<!--.*?-->|<(script|style|svg|noscript)\\b[^>]*>.*?</\\1>");
-    private static final Pattern TITLE = Pattern.compile("(?is)<title[^>]*>(.*?)</title>");
-    private static final Pattern H1 = Pattern.compile("(?is)<h1[^>]*>(.*?)</h1>");
-    private static final Pattern META = Pattern.compile("(?is)<meta\\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>");
-    private static final Pattern ATTRIBUTE = Pattern.compile("(?is)([a-z:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
+    private static final int MAX_PART_LENGTH = 1000;
     private static final Pattern NOT_A_COMPANY_PAGE = Pattern.compile("(?i)\\b(domain (?:name )?(?:is |may be )?for sale"
             + "|buy this domain|parked (?:free|domain)|coming soon|under construction|just a moment|page not found"
             + "|access denied|default web page)\\b");
@@ -41,9 +38,11 @@ public final class PageDescription {
 
     /** Returns null when the page has nothing usable. */
     public static String from(String html) {
-        String page = NOT_CONTENT.matcher(html == null ? "" : html).replaceAll(" ");
+        Parts page = new Parts();
+        HtmlScanner.scan(html, page);
         List<String> parts = new ArrayList<>();
-        for (String raw : Arrays.asList(metaDescription(page), first(page, TITLE), first(page, H1))) {
+        for (String raw : Arrays.asList(page.description == null ? page.socialDescription : page.description,
+                page.title, page.heading)) {
             String text = clean(raw);
             if (NOT_A_COMPANY_PAGE.matcher(text).find()) return null;
             if (!text.isBlank() && parts.stream().noneMatch(part -> contains(part, text))) parts.add(text);
@@ -51,19 +50,65 @@ public final class PageDescription {
         return parts.isEmpty() ? null : bounded(String.join(" ", parts));
     }
 
-    /** Joins page texts, or returns null when they say little more than the company's name. */
+    /** Joins page texts, or returns null when they do not say what the company does. */
     public static String combine(String companyName, String... texts) {
-        String joined = String.join(" ", Arrays.stream(texts).filter(Objects::nonNull).distinct().toList());
-        Set<String> words = words(joined);
-        words.removeAll(words(companyName));
-        return words.size() < MIN_WORDS_BESIDES_NAME ? null : bounded(joined);
+        List<String> present = Arrays.stream(texts).filter(Objects::nonNull).distinct().toList();
+        return VagueText.isVague(companyName, present) ? null : bounded(String.join(" ", present));
+    }
+
+    /** Keeps the first title, h1 and description tags, ignoring titles inside drawings. */
+    private static final class Parts implements HtmlScanner.Visitor {
+        private String title;
+        private String heading;
+        private String description;
+        private String socialDescription;
+        private String ignoring;
+        private String reading;
+        private final StringBuilder text = new StringBuilder();
+
+        @Override
+        public void open(String name, Map<String, String> attributes) {
+            if (ignoring != null) return;
+            if (name.equals("svg") || name.equals("noscript")) {
+                ignoring = name;
+            } else if (name.equals("title") && title == null || name.equals("h1") && heading == null) {
+                reading = name;
+                text.setLength(0);
+            } else if (name.equals("meta")) {
+                String content = attributes.getOrDefault("content", "");
+                if (content.isBlank()) return;
+                String key = attributes.getOrDefault("name", attributes.getOrDefault("property", ""))
+                        .toLowerCase(Locale.ROOT);
+                if (key.equals("description") && description == null) description = content;
+                if (socialDescription == null && key.matches("(og|twitter):description")) socialDescription = content;
+            }
+        }
+
+        @Override
+        public void close(String name) {
+            if (name.equals(ignoring)) {
+                ignoring = null;
+            } else if (ignoring == null && name.equals(reading)) {
+                if (!text.toString().isBlank()) {
+                    if (name.equals("title")) title = text.toString();
+                    else heading = text.toString();
+                }
+                reading = null;
+            }
+        }
+
+        @Override
+        public void text(String value) {
+            if (reading == null || ignoring != null || text.length() >= MAX_PART_LENGTH) return;
+            text.append(value, 0, Math.min(value.length(), MAX_PART_LENGTH)).append(' ');
+        }
     }
 
     private static String clean(String raw) {
         if (raw == null) return "";
-        String text = HtmlUtils.htmlUnescape(raw.replaceAll("(?s)<[^>]+>", " "));
+        String text = HtmlUtils.htmlUnescape(raw.substring(0, Math.min(raw.length(), MAX_PART_LENGTH)));
         // Unescaping can produce new markup, and this text is later shown in email.
-        text = text.replaceAll("[<>\\p{Cntrl}\\u00a0]+", " ").replaceAll("\\s+", " ").trim();
+        text = PlainText.withoutLinks(text.replaceAll("[<>]", " "));
         text = PLATFORM_CALL_TO_ACTION.matcher(text).replaceAll("");
         List<String> sentences = Arrays.stream(SENTENCE_BREAK.split(text)).map(String::trim)
                 .filter(sentence -> !sentence.isEmpty() && !PLATFORM_NAME.matcher(sentence).find())
@@ -71,45 +116,13 @@ public final class PageDescription {
         return String.join(" ", sentences);
     }
 
-    private static String metaDescription(String page) {
-        String social = null;
-        Matcher tags = META.matcher(page);
-        while (tags.find()) {
-            String name = null;
-            String content = null;
-            Matcher attributes = ATTRIBUTE.matcher(tags.group());
-            while (attributes.find()) {
-                String value = attributes.group(2) == null ? attributes.group(3) : attributes.group(2);
-                String key = attributes.group(1).toLowerCase(Locale.ROOT);
-                if (key.equals("name") || key.equals("property")) name = value.toLowerCase(Locale.ROOT);
-                if (key.equals("content")) content = value;
-            }
-            if (name == null || content == null || content.isBlank()) continue;
-            if (name.equals("description")) return content;
-            if (social == null && name.matches("(og|twitter):description")) social = content;
-        }
-        return social;
-    }
-
     private static boolean contains(String longer, String shorter) {
         return longer.toLowerCase(Locale.ROOT).contains(shorter.toLowerCase(Locale.ROOT).replaceAll("[.!?]+$", ""));
-    }
-
-    private static Set<String> words(String text) {
-        Set<String> words = new LinkedHashSet<>(Arrays.asList(
-                (text == null ? "" : text).toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")));
-        words.removeIf(word -> word.length() < 3);
-        return words;
     }
 
     private static String bounded(String text) {
         if (text.length() <= MAX_LENGTH) return text;
         int end = text.lastIndexOf(' ', MAX_LENGTH);
         return text.substring(0, end <= 0 ? MAX_LENGTH : end);
-    }
-
-    private static String first(String html, Pattern pattern) {
-        Matcher matcher = pattern.matcher(html);
-        return matcher.find() ? matcher.group(1) : null;
     }
 }

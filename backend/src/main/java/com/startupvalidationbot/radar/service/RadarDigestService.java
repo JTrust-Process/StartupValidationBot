@@ -32,6 +32,7 @@ import com.startupvalidationbot.radar.notify.EmailEligibilityService;
 import com.startupvalidationbot.radar.notify.EmailIndustryFilter;
 import com.startupvalidationbot.radar.notify.EmailIndustryFilter.Decision;
 import com.startupvalidationbot.radar.notify.EmailIndustryFilter.Outcome;
+import com.startupvalidationbot.radar.source.PlainText;
 
 @Service
 public class RadarDigestService {
@@ -143,23 +144,23 @@ public class RadarDigestService {
                         .thenComparing(Company::firstSeenAt).reversed())
                 .filter(company -> included(eligibility.company(company), company.id(), unsorted))
                 .toList().stream().limit(SECTION_LIMIT)
-                .map(company -> new Item(company.name(), shorten(company.description()),
+                .map(company -> new Item(PlainText.withoutLinks(company.name()), shorten(company.description()),
                         appUrl + "/company/" + company.id()))
                 .toList();
         // The user picked these companies by hand, so the industry filter does not apply.
         List<Item> watched = store.listWatchedCompanies().stream()
                 .filter(company -> isSince(company.lastSeenAt(), since))
                 .sorted(Comparator.comparing(Company::lastSeenAt).reversed()).limit(SECTION_LIMIT)
-                .map(company -> new Item(company.name(), "Seen again on " + company.lastSeenAt().toLocalDate() + ".",
+                .map(company -> new Item(PlainText.withoutLinks(company.name()), "Seen again on " + company.lastSeenAt().toLocalDate() + ".",
                         appUrl + "/company/" + company.id()))
                 .toList();
         List<Item> deals = fetchDealScoutCandidates().stream()
                 .filter(candidate -> industryFilter.classify(candidate.companyName(), List.of(),
                         List.of(candidate.sector())).included())
                 .limit(SECTION_LIMIT)
-                .map(candidate -> new Item(candidate.companyName(), "Review priority " + candidate.score() + ". "
+                .map(candidate -> new Item(PlainText.withoutLinks(candidate.companyName()), "Review priority " + candidate.score() + ". "
                         + (candidate.whyMatched().isEmpty() ? "Review source and eligibility."
-                                : candidate.whyMatched().get(0)), candidate.sourceUrl()))
+                                : PlainText.withoutLinks(candidate.whyMatched().get(0))), candidate.sourceUrl()))
                 .toList();
         Set<Long> listed = new HashSet<>();
         List<Item> diligence = diligenceStore.list(null).stream()
@@ -169,7 +170,7 @@ public class RadarDigestService {
                         packet.radarCompanyId(), unsorted))
                 .filter(packet -> listed.add(packet.radarCompanyId()))
                 .toList().stream().limit(SECTION_LIMIT)
-                .map(packet -> new Item(packet.companyName(), statusLabel(packet) + ", " + packet.completeness()
+                .map(packet -> new Item(PlainText.withoutLinks(packet.companyName()), statusLabel(packet) + ", " + packet.completeness()
                         + "% complete.", appUrl.replace("#/radar", "#/review/" + packet.id())))
                 .toList();
         List<Section> sections = List.of(new Section("New companies to research", companies),
@@ -198,7 +199,7 @@ public class RadarDigestService {
     }
 
     private static String shorten(String description) {
-        String value = value(description, "No source summary yet.").replaceAll("\\s+", " ").trim();
+        String value = value(PlainText.withoutLinks(description), "No source summary yet.");
         if (value.length() <= SUMMARY_LENGTH) return value;
         int end = value.lastIndexOf(' ', SUMMARY_LENGTH);
         return value.substring(0, end <= 0 ? SUMMARY_LENGTH : end) + "...";

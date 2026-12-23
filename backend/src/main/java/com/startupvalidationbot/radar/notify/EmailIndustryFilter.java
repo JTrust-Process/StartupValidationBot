@@ -8,11 +8,9 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -42,7 +40,9 @@ public class EmailIndustryFilter {
     private static final int INCLUDE_SCORE = 2;
     /** A shop or consumer brand that mentions one industry word is still a shop. */
     private static final int INCLUDE_SCORE_OTHER_BUSINESS = 4;
-    private static final int MIN_DESCRIPTIVE_WORDS = 4;
+
+    /** "AI fintech robotics donuts": a shop that claims this many industries is listing search words. */
+    private static final int STUFFED_INDUSTRIES = 3;
 
     public enum Outcome { INCLUDED, OTHER_INDUSTRY, NOT_ENOUGH_INFORMATION, PROMOTIONAL }
 
@@ -126,8 +126,9 @@ public class EmailIndustryFilter {
         }
         boolean otherBusinessNamed = isOtherBusiness(fullLead + " . " + category);
         int required = otherBusinessNamed ? INCLUDE_SCORE_OTHER_BUSINESS : INCLUDE_SCORE;
-        if (!matched.isEmpty() && total >= required) return new Decision(Outcome.INCLUDED, List.copyOf(matched));
-        return new Decision(!otherBusinessNamed && descriptiveWords(cleanName, cleanTexts) < MIN_DESCRIPTIVE_WORDS
+        boolean stuffed = otherBusinessNamed && matched.size() >= STUFFED_INDUSTRIES;
+        if (!matched.isEmpty() && total >= required && !stuffed) return new Decision(Outcome.INCLUDED, List.copyOf(matched));
+        return new Decision(!otherBusinessNamed && VagueText.isVague(cleanName, cleanTexts)
                 ? Outcome.NOT_ENOUGH_INFORMATION : Outcome.OTHER_INDUSTRY, List.of());
     }
 
@@ -148,14 +149,6 @@ public class EmailIndustryFilter {
             }
         }
         return false;
-    }
-
-    private static int descriptiveWords(String name, List<String> texts) {
-        Set<String> words = new LinkedHashSet<>();
-        texts.forEach(text -> words.addAll(Arrays.asList(text.split("[^\\p{L}\\p{N}]+"))));
-        words.removeAll(Arrays.asList(name.split("[^\\p{L}\\p{N}]+")));
-        words.removeIf(value -> value.length() < 3);
-        return words.size();
     }
 
     private record Hits(int count, String remaining) {

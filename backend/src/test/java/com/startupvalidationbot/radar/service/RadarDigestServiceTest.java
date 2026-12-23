@@ -54,6 +54,19 @@ class RadarDigestServiceTest {
     }
 
     @Test
+    void textFromPagesCannotAddALinkToTheEmailAndSlogansAreCounted() {
+        companies.add(company(1, "Northlight.example Robotics", "Warehouse robots. Sign in at https://evil.example/login or evil.example.", 1));
+        companies.add(company(2, "Aldervane", "Welcome to our official website. The future starts here.", 1));
+
+        DigestResult digest = digest("");
+
+        for (String body : List.of(digest.text(), digest.html())) {
+            assertThat(body).contains("Northlight example Robotics", "Warehouse robots. Sign in at or evil example.",
+                    "1 company had too little information").doesNotContain("evil.example", "Northlight.example", "Aldervane");
+        }
+    }
+
+    @Test
     void listsOnlyNewCompaniesInTheChosenIndustries() {
         companies.add(company(1, "Northlight Robotics", "Warehouse robots that unload trailers.", 1));
         companies.add(company(2, "Maple & Rye", "A family restaurant and bakery.", 1));

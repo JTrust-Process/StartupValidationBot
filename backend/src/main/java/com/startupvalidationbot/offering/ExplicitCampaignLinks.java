@@ -7,6 +7,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.startupvalidationbot.radar.source.HtmlScanner;
+
 public final class ExplicitCampaignLinks {
     private static final Set<String> NON_CAMPAIGNS = Set.of("", "explore", "invest", "login", "signup", "about", "companies", "discover", "learn", "help", "blog", "privacy", "terms", "investors", "contact", "faq", "careers", "press", "search", "raise", "how-it-works", "terms-of-service");
     private ExplicitCampaignLinks() { }
@@ -35,10 +37,13 @@ public final class ExplicitCampaignLinks {
     }
 
     public static Set<String> outboundAnchors(String html) {
-        String visible = html.replaceAll("(?is)<(?:script|style)\\b[^>]*>.*?</(?:script|style)>", "");
         Set<String> links = new LinkedHashSet<>();
-        Matcher anchors = Pattern.compile("(?is)<a\\b[^>]*\\bhref=[\"']([^\"']+)[\"'][^>]*>").matcher(visible);
-        while (anchors.find() && links.size() < 20) { String url = canonical(anchors.group(1)); if (url != null) links.add(url); }
+        HtmlScanner.scan(html, (name, attributes) -> {
+            String href = attributes.get("href");
+            if (!name.equals("a") || href == null || href.length() > 2000 || links.size() >= 20) return;
+            String url = canonical(href.trim());
+            if (url != null) links.add(url);
+        });
         return links;
     }
 }

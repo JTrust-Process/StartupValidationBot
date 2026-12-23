@@ -30,6 +30,18 @@ class SimilarityScorerTest {
     }
 
     @Test
+    void labelsSectorOnlyMatchesAtTheMinimumScore() {
+        var candidate = new CompanyFacets(5, "Payflow", "fintech", List.of("Payments"),
+                List.of("digital-wallets"), "saas");
+
+        var similar = SimilarityScorer.rank(TARGET, List.of(candidate), 1);
+
+        assertThat(similar).hasSize(1);
+        assertThat(similar.get(0).score()).isEqualTo(12);
+        assertThat(similar.get(0).relationship()).isEqualTo("Same sector");
+    }
+
+    @Test
     void excludesUnrelatedCompaniesAndTheTargetItself() {
         var similar = SimilarityScorer.rank(TARGET, CANDIDATES, 5);
 

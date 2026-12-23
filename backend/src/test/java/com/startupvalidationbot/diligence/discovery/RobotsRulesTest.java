@@ -7,6 +7,9 @@ class RobotsRulesTest {
     @Test void wildcardsMatchOnlyTheirPaths() {
         String rules = "User-agent: *\nDisallow: /offering/*/invest$";
         assertThat(RobotsRules.disallowed(rules, "/offering/acme/invest")).isTrue();
+        assertThat(RobotsRules.disallowed(rules, "/offering/acme/invest/invest")).isTrue();
+        assertThat(RobotsRules.disallowed(rules, "/offering/acme/invest/invest/details")).isFalse();
+        assertThat(RobotsRules.disallowed(rules, "/offering/acme/investment")).isFalse();
         assertThat(RobotsRules.disallowed(rules, "/offering/acme")).isFalse();
         assertThat(RobotsRules.disallowed(rules, "/explore")).isFalse();
     }

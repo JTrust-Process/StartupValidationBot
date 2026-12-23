@@ -137,6 +137,38 @@ class AutonomousDiligenceServiceTest {
         assertThat(result.reviewQueueAfter()).isEqualTo(1);
     }
 
+    @Test
+    void oneFailingCompanyDoesNotStopTheOthersOrTheEmails() {
+        DiligenceStore store = mock(DiligenceStore.class);
+        OfferingStore offerings = mock(OfferingStore.class);
+        DiligenceNotificationService notifications = mock(DiligenceNotificationService.class);
+        NativeOfferingIntakeService nativeIntake = mock(NativeOfferingIntakeService.class);
+        Offering offering = offering();
+        when(nativeIntake.run()).thenThrow(new IllegalStateException("bad listing"));
+        when(store.selectOfferings(org.mockito.ArgumentMatchers.eq(25), any())).thenReturn(
+                new DiligenceRefreshSelector.Selection(List.of(1L, 2L, 3L), Map.of()));
+        when(offerings.find(org.mockito.ArgumentMatchers.anyLong())).thenReturn(Optional.of(offering));
+        when(offerings.facts(1L)).thenThrow(new StackOverflowError(), new IllegalStateException("bad filing"));
+        when(notifications.sendPending()).thenReturn(new SendCounts(2, 0));
+        var service = new AutonomousDiligenceService(store, offerings, mock(RadarStore.class), mock(RadarQueryService.class),
+                mock(SecFinancialExtractor.class), mock(EvidenceReconciler.class), notifications, List.of(), null,
+                nativeIntake, null, 25);
+
+        var result = service.run();
+
+        verify(store).markDiligenceAttempt(3L);
+        assertThat(result.emailsSent()).isEqualTo(2);
+        assertThat(result.errors()).contains("Offering intake failed: IllegalStateException",
+                "Offering 1 could not be processed: StackOverflowError",
+                "Offering 2 could not be processed: IllegalStateException");
+
+        service.maxRunTime = java.time.Duration.ZERO;
+        result = service.run();
+        assertThat(result.offeringsConsidered()).isZero();
+        assertThat(result.emailsSent()).isEqualTo(2);
+        assertThat(result.refreshDiagnostics()).contains("runTimeLimitDeferred=3");
+    }
+
     private static Offering offering() {
         LocalDateTime now = LocalDateTime.now();
         return new Offering(1, 7L, "Acme", "Acme, Inc.", "0001234567", "Wefunder", "Wefunder Portal LLC",

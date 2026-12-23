@@ -35,6 +35,9 @@ import com.startupvalidationbot.radar.intel.SnapshotChangeDetector.DetectedChang
 
 @Repository
 public class RadarStore {
+    /** Stands in until a page says what the company does; it carries no information itself. */
+    public static final String SEC_ONLY_DESCRIPTION = "SEC-filed Regulation Crowdfunding issuer.";
+
     private static final String COMPANY_SELECT = """
             SELECT c.*, EXISTS(
                 SELECT 1 FROM radar_watchlist_entries w WHERE w.company_id = c.id
@@ -115,6 +118,12 @@ public class RadarStore {
         return jdbc.query(nameQuery, companyMapper(), normalizedName).stream().findFirst();
     }
 
+    /** Fills in a missing description. A description from any other source is never replaced. */
+    public void describeIfUnknown(long companyId, String description) {
+        jdbc.update("UPDATE radar_companies SET description = ?, updated_at = ? WHERE id = ? AND description IN ('', ?)",
+                description, LocalDateTime.now(), companyId, SEC_ONLY_DESCRIPTION);
+    }
+
     @Transactional
     public CompanyUpsert upsertCompany(Candidate candidate) {
         String normalizedName = CompanyIdentity.normalizeName(candidate.companyName());
@@ -175,7 +184,8 @@ public class RadarStore {
                     """,
                     candidate.companyName().trim(), normalizedName, domain != null ? domain : current.domain(),
                     prefer(candidate.websiteUrl(), current.websiteUrl()),
-                    prefer(candidate.description(), current.description()),
+                    prefer(SEC_ONLY_DESCRIPTION.equals(candidate.description()) ? null : candidate.description(),
+                            current.description()),
                     preferUnknown(candidate.sector(), current.sector()),
                     toJson(mergeLists(current.categories(), candidate.categories())),
                     prefer(candidate.headquarters(), current.headquarters()),
@@ -297,6 +307,11 @@ public class RadarStore {
                 SELECT * FROM radar_company_analyses WHERE company_id = ? AND analysis_type = ?
                 ORDER BY created_at DESC LIMIT 1
                 """, analysisMapper(), companyId, analysisType).stream().findFirst();
+    }
+
+    /** The analysis shown for a company: a Deep Dive when there is one, otherwise the routine one. */
+    public Optional<Analysis> latestAnalysis(long companyId) {
+        return findLatestAnalysis(companyId, "DEEP_DIVE").or(() -> findLatestAnalysis(companyId, "RADAR"));
     }
 
     public String latestSnapshotInputHash(long companyId) {
@@ -451,8 +466,7 @@ public class RadarStore {
     public CompanyDetail getCompanyDetail(long companyId) {
         Company company = findCompany(companyId)
                 .orElseThrow(() -> new IllegalArgumentException("Radar company not found: " + companyId));
-        Analysis analysis = findLatestAnalysis(companyId, "DEEP_DIVE")
-                .or(() -> findLatestAnalysis(companyId, "RADAR")).orElse(null);
+        Analysis analysis = latestAnalysis(companyId).orElse(null);
         List<Snapshot> snapshots = jdbc.query("""
                 SELECT id, captured_at, notable_changes_json, snapshot_json
                 FROM radar_company_snapshots WHERE company_id = ? ORDER BY captured_at DESC LIMIT 20

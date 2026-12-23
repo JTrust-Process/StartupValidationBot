@@ -62,4 +62,9 @@ class CampaignPageVerifierTest {
         for (String outcome : new String[]{"HTTP_403", "HTTP_404", "HTTP_429", "TIMEOUT", "ROBOTS_DENIED", "REDIRECT_REJECTED"})
             assertThat(CampaignPageVerifier.failure(offering(MatchStatus.CONFIRMED), link, outcome, "Unavailable public source", 1).publicStatus()).isEqualTo("UNKNOWN");
     }
+    @Test void campaignPageSaysWhatTheIssuerDoes() {
+        var page = new WefunderOfferingEnricher(mock(PlatformHttpClient.class)).parse(offering(MatchStatus.CONFIRMED), URI.create(URL),
+                "<title>Invest in Acme Energy | Batteries for ships | Wefunder</title><h1>Acme Energy</h1>");
+        assertThat(page.facts()).containsEntry("_page.description", "Acme Energy. Batteries for ships.");
+    }
 }

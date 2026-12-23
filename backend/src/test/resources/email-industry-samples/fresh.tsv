@@ -1,0 +1,95 @@
+# Written before the 2026-12-23 word-list changes and first scored after them: 13 of 42 wanted companies
+# missed, 0 of 40 others let in, 10 of 10 vague ones recognised. Some misses were then fixed, so this is
+# now a regression check.
+IN	Fernhollow Pay	Reg CF	Lets small landlords collect rent by bank transfer and settles it the next day.
+IN	Quillmark Credit	Reg CF	Helps people with no credit history qualify for loans using their rent and utility records.
+IN	Tallybridge	Reg CF	Corporate cards and expense tracking for construction firms.
+IN	Nestling Money	Reg CF	A savings app that rounds up purchases and invests the spare change.
+IN	Copperline Capital	Reg CF	Software that lets community banks originate and service small business loans.
+IN	Harborlight Claims	Reg CF	Automates claims handling for insurance carriers.
+IN	Brightacre	Reg CF	Buy and sell shares of farmland from your phone, starting at $50.
+IN	Payloom	Reg CF	Checkout and payouts for online marketplaces in Latin America.
+IN	Stillwater Ledgers	Reg CF	Lets accountants close the books in a day by matching bank transactions automatically.
+IN	Mintroot	Reg CF	Earned wage access so hourly workers can draw pay before payday.
+IN	Greywick Optics	Reg CF	Night vision goggles and weapon sights for soldiers and law enforcement.
+IN	Tern Harbor Systems	Reg CF	Unmanned boats that patrol harbors and hunt for mines.
+IN	Boulder Pike Armor	Reg CF	Lightweight body armor and vehicle plating for troops.
+IN	Farwatch	Reg CF	Sensors that detect and track small aircraft over bases and prisons.
+IN	Sable Ridge Energetics	Reg CF	Solid rocket motors and explosives for the Pentagon's weapons programs.
+IN	Osprey Signal	Reg CF	Jam-resistant radios for special operations units.
+IN	Clearpath Ordnance	Reg CF	Robots that find and disarm unexploded bombs.
+IN	Halyard Logistics Command	Reg CF	Planning software used by the Army to move supplies in contested areas.
+IN	Lockwren	Reg CF	Stops account takeovers by replacing passwords with device-bound keys.
+IN	Moatly	Reg CF	Watches company networks around the clock and shuts out intruders.
+IN	Pinfold	Reg CF	Checks open source code for security holes before it ships.
+IN	Tidewatch Secure	Reg CF	Alerts businesses when employee logins show up on the dark web.
+IN	Burrow Mail	Reg CF	Blocks scam and impersonation emails before they reach staff.
+IN	Keystile	Reg CF	Manages who can access which cloud systems and removes unused permissions.
+IN	Redgate Drill	Reg CF	Hires ethical hackers to break into your systems and report the weak points.
+IN	Vaultwillow	Reg CF	Protects hospital records with encryption that quantum computers cannot break.
+IN	Lumenlatch	Reg CF	Moves data between servers with light instead of copper wires on the chip package.
+IN	Coldspark Devices	Reg CF	Power transistors that waste less energy in electric cars and data centers.
+IN	Nanowick	Reg CF	Equipment that inspects silicon for defects during chip manufacturing.
+IN	Petal Compute	Reg CF	A processor that runs machine vision on a coin cell battery.
+IN	Gridstone Memory	Reg CF	New memory chips that keep data without power.
+IN	Tessel Foundry	Reg CF	Designs custom chips for medical device makers.
+IN	Kelpie Sensors	Reg CF	MEMS sensors and analog chips for wearables.
+IN	Appleton Pickers	Reg CF	Machines that pick strawberries on their own, day and night.
+IN	Stairwell Mobility	Reg CF	Self-navigating carts that deliver linens and meals in hospitals.
+IN	Hexapod Works	Reg CF	Legged machines that inspect pipelines without a human operator.
+IN	Perigee Tugs	Reg CF	Moves dead spacecraft out of the way and refuels working ones.
+IN	Highmark Balloons	Reg CF	Stratospheric balloons and small satellites for wildfire mapping.
+IN	Regolith Supply	Reg CF	Tools for mining ice on the Moon.
+IN	Paperlark	Reg CF	Reads contracts and drafts replies using large language models.
+IN	Sorrel Voice	Reg CF	An automated phone agent, trained on your calls, that books appointments.
+IN	Finchley Models	Reg CF	Trains neural nets that predict how proteins fold.
+OUT	Bellweather Bakes	Reg CF	Sourdough and pastries baked fresh every morning in Duluth.
+OUT	Second Wind Cycles	Reg CF	Neighborhood bike repair and used bicycles.
+OUT	Pine Street Dental	Reg CF	Family dentistry with evening hours.
+OUT	Hollis & Daughters	Reg CF	Funeral home serving Marion County since 1961.
+OUT	Copper Kettle Brewing Co	Reg CF	A taproom with twelve beers and a dog patio.
+OUT	Sunny Acres Preschool	Reg CF	Child care and early learning for ages two to five.
+OUT	Riverbend Storage	Reg CF	Self storage units and RV parking.
+OUT	Mulligan's Lawn	Reg CF	Mowing, mulching and snow removal.
+OUT	Luz Bridal	Reg CF	Custom wedding gowns made in San Antonio.
+OUT	Tideline Surf School	Reg CF	Surf lessons and board rentals.
+OUT	Granite State Roofing	Reg CF	Roof replacement and gutter repair.
+OUT	Fable & Fern	Reg CF	Houseplants, pots and workshops.
+OUT	Big Sal's Pizzeria	Reg CF	New York slices, franchising across the Southeast.
+OUT	Marrow & Rye	Reg CF	A steakhouse and cocktail bar opening its second location.
+OUT	Oak Hollow Homes	Reg CF	We buy, renovate and rent single-family houses.
+OUT	Paws on Fifth	Reg CF	Dog grooming and boarding.
+OUT	Lantern Press	Reg CF	Independent publisher of children's books.
+OUT	Cedar & Salt	Reg CF	Handmade soap and candles.
+OUT	Bluebird Yoga	Reg CF	Classes for beginners and prenatal students.
+OUT	Wheelhouse Auto	Reg CF	Oil changes, brakes and tires for cars and trucks.
+OUT	Northside Pawn	Reg CF	Pawn shop offering quick cash loans on jewelry and tools.
+OUT	Kwik Title Loans	Reg CF	Storefront car title loans in Mobile, Alabama.
+OUT	Shoreline Tax & Books	Reg CF	Tax preparation and bookkeeping for local shops.
+OUT	Hendricks Insurance Agency	Reg CF	Home and auto insurance quotes from a local agent.
+OUT	First Fork Coffee	Reg CF	Coffee roaster. Now accepting mobile payments and gift cards.
+OUT	Guardian Locksmiths	Reg CF	Locks, safes and burglar alarms for homes.
+OUT	Sentinel Guard Services	Reg CF	Unarmed security guards for malls and events.
+OUT	Trigger Point Range	Reg CF	Indoor shooting range with rentals and concealed carry classes.
+OUT	Old Glory Surplus	Reg CF	Military surplus boots, packs and jackets.
+OUT	Chip's Fish & Chips	Reg CF	Beer-battered cod with house-cut chips.
+OUT	Circuit Breaker Fitness	Reg CF	Circuit training gym with personal coaches.
+OUT	Galaxy Lanes	Reg CF	Bowling, arcade games and birthday parties.
+OUT	Stardust Glamping	Reg CF	Stargazing tents and orbit-themed cabins for families.
+OUT	Robo Wash	Reg CF	Touchless automatic car wash with monthly memberships.
+OUT	Skyview Weddings	Reg CF	Wedding photos and video, including drone shots.
+OUT	Mr. Wafer	Reg CF	Ice cream sandwiches on homemade wafers.
+OUT	Armor Coat Painting	Reg CF	Exterior house painting and deck sealing.
+OUT	Phantom Hackers Escape Rooms	Reg CF	Crack the code and beat the hackers in our escape rooms.
+OUT	Memory Lane Antiques	Reg CF	Vintage furniture and collectibles.
+OUT	Silicone Kitchen Co	Reg CF	Baking mats and spatulas for home cooks.
+UNKNOWN	Aldervane	Reg CF	Welcome. Building a better tomorrow, together.
+UNKNOWN	Corvida Group	Reg CF	Innovative solutions for a changing world.
+UNKNOWN	Mestral	Reg CF	The next big thing is almost here. Join us on the journey.
+UNKNOWN	Tynewick	Reg CF	Dream bigger. Do more. Live your best life.
+UNKNOWN	Ossian Labs	Reg CF	Where passion meets purpose. Learn more about our story.
+UNKNOWN	Bravelle	Reg CF	We believe great things happen when people come together.
+UNKNOWN	Kestria	Reg CF	Redefining what is possible. Be part of the movement.
+UNKNOWN	Zephyrane	Reg CF	Home. About. Contact. Quality you can trust.
+UNKNOWN	Larkmoor	Reg CF	Changing the game, one step at a time.
+UNKNOWN	Ivorant	Reg CF	Excellence delivered. Your trusted partner for success.

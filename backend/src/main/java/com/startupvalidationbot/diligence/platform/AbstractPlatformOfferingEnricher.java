@@ -76,6 +76,7 @@ abstract class AbstractPlatformOfferingEnricher implements PlatformOfferingEnric
         String wall = PublicCampaignStatus.wall(html);
         if (wall != null) facts.put("_page.wall", wall);
         put(facts, "_page.issuerDomain", com.startupvalidationbot.diligence.discovery.CampaignHtml.issuerDomain(platform(), html));
+        put(facts, "_page.description", com.startupvalidationbot.diligence.discovery.PageDescription.from(html));
         put(facts, "_page.legalIssuer", field(text, "(?:legal issuer|legal company name)", "([^.;]{2,160})"));
         if (raised != null) facts.put("_termType.amountRaised", text.matches("(?is).*investment commitments.*") ? "INVESTMENT_COMMITMENTS"
                 : (status == CampaignStatus.CLOSED || status == CampaignStatus.FUNDED) && !text.matches("(?is).*(estimated|subject to final accounting).*" ) ? "FINAL_SECURITIES_SOLD" : "INTERIM_RAISED");

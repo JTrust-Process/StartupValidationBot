@@ -1,0 +1,43 @@
+# Wanted companies described without the usual industry words, and shops with misleading names. Written
+# after the lists were frozen. First score: 14 of 20 wanted missed, 2 of 20 others let in. Some were then
+# fixed, so this is now a regression check.
+IN	Hazelgate	Reg CF	Lets couples manage joint money, bills and debt payoff in one place.
+IN	Corbel Finance	Reg CF	Buy equipment now and repay it from daily card sales.
+IN	Drachma Lane	Reg CF	Exchange currencies at the real rate and hold balances in 30 countries.
+IN	Wexcombe	Reg CF	Tells hospitals which insurance claims will be denied before they file them.
+IN	Tollgate Treasury	Reg CF	Moves idle company cash into short-term government bonds overnight.
+IN	Kitebar	Reg CF	Buys unpaid invoices from trucking companies the same day.
+IN	Hawkmoth	Reg CF	Loitering munitions for infantry squads.
+IN	Graywater Marine	Reg CF	Underwater vehicles that map enemy minefields.
+IN	Sextant Shield	Reg CF	Camouflage netting that hides vehicles from infrared cameras.
+IN	Tarn Tactical Data	Reg CF	Maps enemy positions for commanders from many sensor feeds.
+IN	Nightjar	Reg CF	Shuts down stolen laptops and phones before thieves can read the data.
+IN	Cobble Trust	Reg CF	Proves who is on the other end of a video call.
+IN	Ashlar Code	Reg CF	Finds leaked API keys and secrets in software projects.
+IN	Whinstone	Reg CF	Trains employees to spot fake emails with weekly tests.
+IN	Pebble Logic	Reg CF	RISC-V cores for smart meters.
+IN	Ferrite Labs	Reg CF	Magnetic RAM for satellites and cars.
+IN	Quartzline	Reg CF	Etching machines for advanced chips.
+IN	Dormouse Robotics	Reg CF	Snake-like arms that weld inside tight tanks.
+IN	Orrery Launch	Reg CF	Small reusable boosters that put cubesats up weekly.
+IN	Bletchley Farms	Reg CF	Cameras and neural networks that count fruit on every tree.
+OUT	Tidy Tax Pros	Reg CF	Walk-in tax returns and notary in Queens.
+OUT	Barnaby's Bank Street Grill	Reg CF	Burgers and live music on Bank Street.
+OUT	Loan Star Mattress	Reg CF	Mattresses with zero percent financing.
+OUT	Silver Wallet Leather	Reg CF	Hand-stitched wallets and belts.
+OUT	Trade Winds Sailing	Reg CF	Sailing lessons and sunset cruises.
+OUT	Credit Where It's Due Trophies	Reg CF	Engraved trophies and plaques.
+OUT	Army of Moms	Reg CF	House cleaning by local mothers.
+OUT	Battle Axe Lanes	Reg CF	Axe throwing with drinks and pizza.
+OUT	Border Collie Rescue Ranch	Reg CF	Rescues and trains herding dogs.
+OUT	Fort Knox Fencing	Reg CF	Chain-link and wood fences.
+OUT	Password Speakeasy	Reg CF	Hidden cocktail lounge. Ask for the password.
+OUT	Threat Level Midnight Theater	Reg CF	Improv comedy every Friday.
+OUT	Orbit Day Spa	Reg CF	Facials, massage and sauna.
+OUT	Moonbeam Quilts	Reg CF	Quilt patterns and fabric by the yard.
+OUT	Rocket Dog Grooming	Reg CF	Mobile dog washing and nail trims.
+OUT	Wafer Thin Pancakes	Reg CF	Swedish pancake house.
+OUT	Foundry Lofts	Reg CF	Apartments in a converted iron foundry.
+OUT	Android Alley	Reg CF	Phone screen repair while you wait.
+OUT	Copilot Driving School	Reg CF	Driving lessons for teenagers.
+OUT	Autopilot Car Detailing	Reg CF	Interior and exterior detailing at your home.

@@ -3,6 +3,7 @@ package com.startupvalidationbot.diligence;
 import static com.startupvalidationbot.diligence.DiligenceDomain.*;
 
 import java.net.URI;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,7 +13,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -25,6 +29,7 @@ import com.startupvalidationbot.diligence.platform.PlatformOfferingEnricher;
 import com.startupvalidationbot.diligence.discovery.CampaignDiscoveryDomain;
 import com.startupvalidationbot.diligence.discovery.CampaignDiscoveryService;
 import com.startupvalidationbot.diligence.discovery.AuthoritativeCampaignResolver;
+import com.startupvalidationbot.diligence.discovery.PageDescription;
 import com.startupvalidationbot.offering.IntermediaryRegistry;
 import com.startupvalidationbot.radar.CompanyIdentity;
 import com.startupvalidationbot.offering.OfferingDomain.MatchStatus;
@@ -40,9 +45,13 @@ import com.startupvalidationbot.radar.RadarDomain.Company;
 import com.startupvalidationbot.radar.RadarStore;
 import com.startupvalidationbot.radar.SafeUrl;
 import com.startupvalidationbot.radar.service.RadarQueryService;
+import com.startupvalidationbot.radar.source.TimeLimit;
 
 @Service
 public class AutonomousDiligenceService {
+    private static final Logger log = LoggerFactory.getLogger(AutonomousDiligenceService.class);
+    /** Longer than the client's own limit, so it only cuts off a page that is slow to parse. */
+    private static final Duration PLATFORM_PAGE_LIMIT = Duration.ofSeconds(75);
     private static final List<String> PLATFORM_SOURCES = List.of("WEFUNDER", "REPUBLIC", "STARTENGINE");
     private final DiligenceStore store;
     private final OfferingStore offerings;
@@ -57,6 +66,11 @@ public class AutonomousDiligenceService {
     private final int maxOfferings;
     private final SecCrowdfundingSourceAdapter sec;
     private AuthoritativeCampaignResolver authoritativeCampaignResolver;
+    Duration maxRunTime = Duration.ofMinutes(45);
+
+    /** No new company is started after this. The rest wait for the next run, and queued emails still go out. */
+    @Autowired
+    void setMaxRunMinutes(@Value("${diligence.max-run-minutes:45}") long minutes) { this.maxRunTime = Duration.ofMinutes(Math.max(5, Math.min(minutes, 100))); }
 
     @Autowired
     void setAuthoritativeCampaignResolver(AuthoritativeCampaignResolver resolver) { this.authoritativeCampaignResolver = resolver; }
@@ -91,14 +105,25 @@ public class AutonomousDiligenceService {
         return run(null);
     }
 
+    private static <T> T attempt(String step, Supplier<T> work, T fallback, List<String> errors) {
+        try {
+            return work.get();
+        } catch (RuntimeException | StackOverflowError error) {
+            log.warn("diligence_step_failed step={}", step, error);
+            errors.add(step + " failed: " + error.getClass().getSimpleName());
+            return fallback;
+        }
+    }
+
     private RunResult run(Long targetOfferingId) {
+        long startedAt = System.nanoTime();
         List<String> errors = new ArrayList<>();
         Map<Long, Offering> notificationBaseline = new HashMap<>();
         offerings.list(null, null, null, null).forEach(value -> notificationBaseline.put(value.id(), value));
         NativeOfferingDomain.RunResult nativeResult = targetOfferingId == null && nativeIntake != null
-                ? nativeIntake.run() : NativeOfferingDomain.RunResult.empty();
+                ? attempt("Offering intake", nativeIntake::run, NativeOfferingDomain.RunResult.empty(), errors) : NativeOfferingDomain.RunResult.empty();
         CampaignDiscoveryDomain.RunResult discovery = targetOfferingId == null && campaignDiscovery != null
-                ? campaignDiscovery.discover() : CampaignDiscoveryDomain.RunResult.empty();
+                ? attempt("Campaign discovery", campaignDiscovery::discover, CampaignDiscoveryDomain.RunResult.empty(), errors) : CampaignDiscoveryDomain.RunResult.empty();
         List<Company> companies = radar.listCompanies();
         Map<Long, List<Offering>> byCompany = new HashMap<>();
         offerings.list(null, null, null, null).stream().filter(value -> value.radarCompanyId() != null)
@@ -123,158 +148,176 @@ public class AutonomousDiligenceService {
         Map<String, String> platformFailure = new HashMap<>();
         Set<String> successfulCoverage = new HashSet<>();
         for (Long offeringId : offeringIds) {
-            considered++;
-            Offering offering = offerings.find(offeringId).orElse(null);
-            if (offering == null || offering.radarCompanyId() == null) continue;
-            store.markDiligenceAttempt(offeringId);
-            if (sec != null && "SEC_EDGAR".equals(offering.provenance()) && offering.secFilingUrl() != null) {
-                var extracted = sec.enrich(offerings.storedCandidate(offeringId));
-                secCounts.merge("secFilingsInspected", 1, Integer::sum);
-                String extractionStatus = extracted.facts().getOrDefault("_secStatus", "UNSUPPORTED_STRUCTURE");
-                secCounts.merge("secStatus" + extractionStatus, 1, Integer::sum);
-                String financialStatus = "SUCCESS".equals(extractionStatus)
-                        ? financialExtractor.extractionStatus(offering, extracted.facts())
-                        : extractionStatus;
-                secCounts.merge("secFinancial" + financialStatus, 1, Integer::sum);
-                for (String counter : List.of("DocumentsAttempted", "PrimaryDocumentsAttempted", "AlternateDocumentsAttempted",
-                        "OversizedSkipped", "RequestFailures", "ParseFailures")) {
-                    secCounts.merge("sec" + counter, integer(extracted.facts().get("_sec" + counter)), Integer::sum);
-                }
-                refreshDiagnostics.add("secOffering" + offeringId + "=" + extractionStatus);
-                offering = offerings.upsert(extracted, new Match(offering.radarCompanyId(), offering.matchStatus(),
-                        offering.matchConfidence(), offering.matchReason())).offering();
+            if (System.nanoTime() - startedAt >= maxRunTime.toNanos()) {
+                log.warn("diligence_run_time_limit considered={} selected={}", considered, offeringIds.size());
+                refreshDiagnostics.add("runTimeLimitDeferred=" + (offeringIds.size() - considered));
+                break;
             }
-            if (offering.matchStatus() == MatchStatus.CONFIRMED) identities++;
-            Map<String, String> storedFacts = offerings.facts(offering.id());
-            if (authoritativeCampaignResolver != null && "SEC_EDGAR".equals(offering.provenance())) {
-                var resolution = authoritativeCampaignResolver.resolve(offering, storedFacts);
-                offerings.recordCampaignResolution(offering.id(), resolution.metadata());
-                secCounts.merge("campaignLink" + resolution.state(), 1, Integer::sum);
-                if (resolution.url() != null) {
-                    offerings.attachCampaignUrl(offering.id(), resolution.platform(), resolution.url());
-                    offering = offerings.find(offering.id()).orElseThrow();
+            try {
+                considered++;
+                Offering offering = offerings.find(offeringId).orElse(null);
+                if (offering == null || offering.radarCompanyId() == null) continue;
+                store.markDiligenceAttempt(offeringId);
+                if (sec != null && "SEC_EDGAR".equals(offering.provenance()) && offering.secFilingUrl() != null) {
+                    var extracted = sec.enrich(offerings.storedCandidate(offeringId));
+                    secCounts.merge("secFilingsInspected", 1, Integer::sum);
+                    String extractionStatus = extracted.facts().getOrDefault("_secStatus", "UNSUPPORTED_STRUCTURE");
+                    secCounts.merge("secStatus" + extractionStatus, 1, Integer::sum);
+                    String financialStatus = "SUCCESS".equals(extractionStatus)
+                            ? financialExtractor.extractionStatus(offering, extracted.facts())
+                            : extractionStatus;
+                    secCounts.merge("secFinancial" + financialStatus, 1, Integer::sum);
+                    for (String counter : List.of("DocumentsAttempted", "PrimaryDocumentsAttempted", "AlternateDocumentsAttempted",
+                            "OversizedSkipped", "RequestFailures", "ParseFailures")) {
+                        secCounts.merge("sec" + counter, integer(extracted.facts().get("_sec" + counter)), Integer::sum);
+                    }
+                    refreshDiagnostics.add("secOffering" + offeringId + "=" + extractionStatus);
+                    offering = offerings.upsert(extracted, new Match(offering.radarCompanyId(), offering.matchStatus(),
+                            offering.matchConfidence(), offering.matchReason())).offering();
                 }
-                storedFacts = offerings.facts(offering.id());
-            }
-            Map<String, String> secFacts = "SEC_EDGAR".equals(offering.provenance())
-                    ? storedFacts : Map.of();
-            PlatformCampaign previousCampaign = store.findCampaign(offering.id()).orElse(null);
-            PlatformCampaign campaign = previousCampaign;
-            List<String> sourcesChecked = new ArrayList<>();
-            if (offering.secFilingUrl() != null) sourcesChecked.add("SEC_EDGAR");
-            if (campaign != null) sourcesChecked.add(campaign.platform());
-            String platform = normalizePlatform(offering.platform());
-            PlatformOfferingEnricher enricher = enrichers.get(platform);
-            var campaignLink = com.startupvalidationbot.diligence.discovery.CampaignUrlLineage.evidence(
-                    offering.offeringUrl(), storedFacts, previousCampaign, offering.provenance());
-            CampaignVerification.Observation pageObservation = null;
-            int requestsBefore = enricher == null ? 0 : enricher.requestCount();
-            if (enricher != null && offering.offeringUrl() != null && List.of("EXPLICIT_OBSERVED", "HISTORICAL").contains(campaignLink.state()) && !"AMBIGUOUS".equals(storedFacts.get("_secCampaign.state"))
-                    && com.startupvalidationbot.diligence.discovery.CampaignUrlLineage.allowed(offering.offeringUrl(), storedFacts, previousCampaign, offering.provenance())
-                    && !"AMBIGUOUS".equals(storedFacts.get("_issuerCampaign.state"))
-                    && IntermediaryRegistry.fromFacts(storedFacts).state() != IntermediaryRegistry.State.AMBIGUOUS) {
-                try {
-                    URI url = URI.create(offering.offeringUrl());
-                    if (enricher.supports(url)) {
-                        PlatformCampaign observed = enricher.enrich(offering, url);
-                        platformRequests.merge(platform, 1, Integer::sum);
-                        pageObservation = com.startupvalidationbot.diligence.platform.CampaignPageVerifier.assess(
-                                offering, storedFacts, campaignLink, observed, Math.max(0, enricher.requestCount() - requestsBefore));
-                        if (pageObservation.pageState() == CampaignVerification.PageState.VERIFIED) {
-                            Map<String, String> verifiedFacts = new LinkedHashMap<>(observed.facts());
-                            verifiedFacts.put("_independentPageVerified", "true");
-                            verifiedFacts.put("_urlSource", campaignLink.sourceUrl() == null ? observed.campaignUrl() : campaignLink.sourceUrl());
-                            observed = new PlatformCampaign(observed.id(), observed.offeringId(), observed.platform(), observed.campaignUrl(),
-                                    observed.campaignUrlSource(), observed.campaignUrlConfidence(), observed.status(), observed.issuerName(),
-                                    observed.securityType(), observed.minimumInvestment(), observed.pricePerShare(), observed.valuation(), observed.valuationCap(),
-                                    observed.discountPercent(), observed.targetAmount(), observed.maximumAmount(), observed.amountRaised(), observed.investorCount(),
-                                    observed.deadline(), observed.headline(), Map.copyOf(verifiedFacts), observed.sourceFingerprint(), observed.lastCheckedAt(), observed.lastVerifiedAt());
-                            campaign = store.upsertCampaign(observed);
-                            campaigns++;
-                            platformCampaigns.merge(platform, 1, Integer::sum);
-                            successfulCoverage.add(offering.radarCompanyId() + "|" + platform);
-                            offerings.recordCampaignResolution(offering.id(), Map.of("_issuerCampaign.fetchStatus", "SUCCESS"));
-                            store.availability(offering.radarCompanyId(), platform, "FOUND", "Issuer-matched public campaign page accessed; personal eligibility is not established.", null);
+                if (offering.matchStatus() == MatchStatus.CONFIRMED) identities++;
+                String siteDescription = null;
+                String campaignDescription = null;
+                Map<String, String> storedFacts = offerings.facts(offering.id());
+                if (authoritativeCampaignResolver != null && "SEC_EDGAR".equals(offering.provenance())) {
+                    var resolution = authoritativeCampaignResolver.resolve(offering, storedFacts);
+                    offerings.recordCampaignResolution(offering.id(), resolution.metadata());
+                    siteDescription = resolution.siteDescription();
+                    secCounts.merge("campaignLink" + resolution.state(), 1, Integer::sum);
+                    if (resolution.url() != null) {
+                        offerings.attachCampaignUrl(offering.id(), resolution.platform(), resolution.url());
+                        offering = offerings.find(offering.id()).orElseThrow();
+                    }
+                    storedFacts = offerings.facts(offering.id());
+                }
+                Map<String, String> secFacts = "SEC_EDGAR".equals(offering.provenance())
+                        ? storedFacts : Map.of();
+                PlatformCampaign previousCampaign = store.findCampaign(offering.id()).orElse(null);
+                PlatformCampaign campaign = previousCampaign;
+                List<String> sourcesChecked = new ArrayList<>();
+                if (offering.secFilingUrl() != null) sourcesChecked.add("SEC_EDGAR");
+                if (campaign != null) sourcesChecked.add(campaign.platform());
+                String platform = normalizePlatform(offering.platform());
+                PlatformOfferingEnricher enricher = enrichers.get(platform);
+                var campaignLink = com.startupvalidationbot.diligence.discovery.CampaignUrlLineage.evidence(
+                        offering.offeringUrl(), storedFacts, previousCampaign, offering.provenance());
+                CampaignVerification.Observation pageObservation = null;
+                int requestsBefore = enricher == null ? 0 : enricher.requestCount();
+                if (enricher != null && offering.offeringUrl() != null && List.of("EXPLICIT_OBSERVED", "HISTORICAL").contains(campaignLink.state()) && !"AMBIGUOUS".equals(storedFacts.get("_secCampaign.state"))
+                        && com.startupvalidationbot.diligence.discovery.CampaignUrlLineage.allowed(offering.offeringUrl(), storedFacts, previousCampaign, offering.provenance())
+                        && !"AMBIGUOUS".equals(storedFacts.get("_issuerCampaign.state"))
+                        && IntermediaryRegistry.fromFacts(storedFacts).state() != IntermediaryRegistry.State.AMBIGUOUS) {
+                    try {
+                        URI url = URI.create(offering.offeringUrl());
+                        if (enricher.supports(url)) {
+                            Offering target = offering;
+                            PlatformCampaign observed = TimeLimit.call(PLATFORM_PAGE_LIMIT, () -> enricher.enrich(target, url));
+                            platformRequests.merge(platform, 1, Integer::sum);
+                            pageObservation = com.startupvalidationbot.diligence.platform.CampaignPageVerifier.assess(
+                                    offering, storedFacts, campaignLink, observed, Math.max(0, enricher.requestCount() - requestsBefore));
+                            if (pageObservation.pageState() == CampaignVerification.PageState.VERIFIED) {
+                                Map<String, String> verifiedFacts = new LinkedHashMap<>(observed.facts());
+                                verifiedFacts.put("_independentPageVerified", "true");
+                                verifiedFacts.put("_urlSource", campaignLink.sourceUrl() == null ? observed.campaignUrl() : campaignLink.sourceUrl());
+                                observed = new PlatformCampaign(observed.id(), observed.offeringId(), observed.platform(), observed.campaignUrl(),
+                                        observed.campaignUrlSource(), observed.campaignUrlConfidence(), observed.status(), observed.issuerName(),
+                                        observed.securityType(), observed.minimumInvestment(), observed.pricePerShare(), observed.valuation(), observed.valuationCap(),
+                                        observed.discountPercent(), observed.targetAmount(), observed.maximumAmount(), observed.amountRaised(), observed.investorCount(),
+                                        observed.deadline(), observed.headline(), Map.copyOf(verifiedFacts), observed.sourceFingerprint(), observed.lastCheckedAt(), observed.lastVerifiedAt());
+                                campaign = store.upsertCampaign(observed);
+                                campaignDescription = observed.facts().get("_page.description");
+                                campaigns++;
+                                platformCampaigns.merge(platform, 1, Integer::sum);
+                                successfulCoverage.add(offering.radarCompanyId() + "|" + platform);
+                                offerings.recordCampaignResolution(offering.id(), Map.of("_issuerCampaign.fetchStatus", "SUCCESS"));
+                                store.availability(offering.radarCompanyId(), platform, "FOUND", "Issuer-matched public campaign page accessed; personal eligibility is not established.", null);
+                            } else {
+                                offerings.recordCampaignResolution(offering.id(), Map.of("_issuerCampaign.fetchStatus", pageObservation.pageState().name()));
+                                store.availability(offering.radarCompanyId(), platform, "COULD_NOT_ESTABLISH", pageObservation.explanation(), "Can the expected legal issuer be independently established?");
+                            }
+                            if (!sourcesChecked.contains(platform)) sourcesChecked.add(platform);
                         } else {
-                            offerings.recordCampaignResolution(offering.id(), Map.of("_issuerCampaign.fetchStatus", pageObservation.pageState().name()));
-                            store.availability(offering.radarCompanyId(), platform, "COULD_NOT_ESTABLISH", pageObservation.explanation(), "Can the expected legal issuer be independently established?");
+                            store.availability(offering.radarCompanyId(), platform, "COULD_NOT_ESTABLISH",
+                                    "The known URL is not a permitted canonical " + platform + " campaign URL.",
+                                    "What is the official public campaign URL?");
                         }
-                        if (!sourcesChecked.contains(platform)) sourcesChecked.add(platform);
-                    } else {
-                        store.availability(offering.radarCompanyId(), platform, "COULD_NOT_ESTABLISH",
-                                "The known URL is not a permitted canonical " + platform + " campaign URL.",
-                                "What is the official public campaign URL?");
-                    }
-                } catch (RuntimeException error) {
-                    platformErrors++;
-                    String message = safe(error);
-                    String outcome = error instanceof com.startupvalidationbot.diligence.platform.PlatformHttpClient.FetchFailure failure
-                            ? failure.outcome() : message.contains("403") ? "HTTP_403" : message.contains("404") ? "HTTP_404"
-                            : message.contains("429") ? "HTTP_429" : "UNAVAILABLE";
-                    pageObservation = com.startupvalidationbot.diligence.platform.CampaignPageVerifier.failure(
-                            offering, campaignLink, outcome, message, Math.max(0, enricher.requestCount() - requestsBefore));
-                    offerings.recordCampaignResolution(offering.id(), Map.of("_issuerCampaign.fetchStatus",
-                            message.contains("does not exactly match") ? "ISSUER_MISMATCH" : message.contains("403") ? "HTTP_403" : message.contains("404") ? "HTTP_404" : message.toLowerCase(Locale.ROOT).contains("verification") ? "BROWSER_VERIFICATION" : "UNAVAILABLE"));
-                    platformRequests.merge(platform, 1, Integer::sum);
-                    platformFailure.put(platform, message);
-                    if (!successfulCoverage.contains(offering.radarCompanyId() + "|" + platform)) {
-                        store.availability(offering.radarCompanyId(), platform, "COULD_NOT_ESTABLISH",
-                                "Campaign evidence could not be refreshed.",
-                                "Can the official campaign page be reached and verified?");
+                    } catch (RuntimeException error) {
+                        platformErrors++;
+                        String message = safe(error);
+                        String outcome = error instanceof com.startupvalidationbot.diligence.platform.PlatformHttpClient.FetchFailure failure
+                                ? failure.outcome() : message.contains("403") ? "HTTP_403" : message.contains("404") ? "HTTP_404"
+                                : message.contains("429") ? "HTTP_429" : "UNAVAILABLE";
+                        pageObservation = com.startupvalidationbot.diligence.platform.CampaignPageVerifier.failure(
+                                offering, campaignLink, outcome, message, Math.max(0, enricher.requestCount() - requestsBefore));
+                        offerings.recordCampaignResolution(offering.id(), Map.of("_issuerCampaign.fetchStatus",
+                                message.contains("does not exactly match") ? "ISSUER_MISMATCH" : message.contains("403") ? "HTTP_403" : message.contains("404") ? "HTTP_404" : message.toLowerCase(Locale.ROOT).contains("verification") ? "BROWSER_VERIFICATION" : "UNAVAILABLE"));
+                        platformRequests.merge(platform, 1, Integer::sum);
+                        platformFailure.put(platform, message);
+                        if (!successfulCoverage.contains(offering.radarCompanyId() + "|" + platform)) {
+                            store.availability(offering.radarCompanyId(), platform, "COULD_NOT_ESTABLISH",
+                                    "Campaign evidence could not be refreshed.",
+                                    "Can the official campaign page be reached and verified?");
+                        }
                     }
                 }
-            }
 
-            if (pageObservation == null) {
-                String outcome = "CONFLICTING".equals(campaignLink.state()) ? "AMBIGUOUS_URL"
-                        : campaignLink.url() == null ? "NO_CANONICAL_URL" : enricher == null ? "UNSUPPORTED_PLATFORM" : "NO_LINEAGE";
-                pageObservation = com.startupvalidationbot.diligence.platform.CampaignPageVerifier.failure(
-                        offering, campaignLink, outcome, "No independently verified public page: " + campaignLink.explanation(), 0);
-            }
-            store.recordCampaignObservation(pageObservation);
-            secCounts.merge("verificationHttpRequests", pageObservation.httpRequests(), Integer::sum);
-            secCounts.merge("verification" + pageObservation.pageState().name(), 1, Integer::sum);
+                if (pageObservation == null) {
+                    String outcome = "CONFLICTING".equals(campaignLink.state()) ? "AMBIGUOUS_URL"
+                            : campaignLink.url() == null ? "NO_CANONICAL_URL" : enricher == null ? "UNSUPPORTED_PLATFORM" : "NO_LINEAGE";
+                    pageObservation = com.startupvalidationbot.diligence.platform.CampaignPageVerifier.failure(
+                            offering, campaignLink, outcome, "No independently verified public page: " + campaignLink.explanation(), 0);
+                }
+                store.recordCampaignObservation(pageObservation);
+                describeCompany(offering.radarCompanyId(), siteDescription, campaignDescription);
+                secCounts.merge("verificationHttpRequests", pageObservation.httpRequests(), Integer::sum);
+                secCounts.merge("verification" + pageObservation.pageState().name(), 1, Integer::sum);
 
-            storedFacts = offerings.facts(offering.id());
-            secFacts = "SEC_EDGAR".equals(offering.provenance()) ? storedFacts : Map.of();
-            List<FinancialPeriod> financials = offering.secFilingUrl() == null
-                    ? List.of() : financialExtractor.extract(offering, secFacts);
-            Packet previousPacket = store.findByOffering(offeringId).orElse(null);
-            if (previousPacket != null) financials = mergeFinancials(previousPacket.financials(), financials);
-            List<EvidenceDraft> evidence = offering.secFilingUrl() == null
-                    ? new ArrayList<>() : new ArrayList<>(secEvidence(offering, secFacts, financials));
-            if (offering.secFilingUrl() != null) evidence.addAll(financialExtractor.evidence(offering, secFacts));
-            Map<String, String> platformFacts = campaign == null ? Map.of() : campaign.facts();
-            if (campaign != null) evidence.addAll(platformEvidence(campaign));
-            EffectiveOfferingTerms.Projection terms = EffectiveOfferingTerms.resolve(offering, campaign, storedFacts);
-            List<String> discrepancies = new ArrayList<>(reconciler.reconcile(secFacts, platformFacts));
-            discrepancies.addAll(terms.issues());
-            if ("AMBIGUOUS".equals(storedFacts.get("_issuerCampaign.state")) || "ISSUER_MISMATCH".equals(storedFacts.get("_issuerCampaign.fetchStatus"))) discrepancies.add("Campaign link identity requires review; intermediary identity is not issuer identity");
-            Analysis analysis = queries.detail(offering.radarCompanyId()).latestAnalysis();
-            if (analysis == null || "DETERMINISTIC".equals(analysis.analysisOrigin())) aiFallbacks++;
-            PacketStatus status = status(offering, terms, financials, discrepancies);
-            if (status == PacketStatus.READY) ready++;
-            else if (status == PacketStatus.PARTIAL) partial++;
-            else if (status == PacketStatus.NEEDS_REVIEW) review++;
-            List<String> missing = missing(terms, financials);
-            List<String> questions = questions(offering, terms, financials, discrepancies);
-            String summary = summary(offering, analysis, status);
-            String fingerprint = ContentHash.sha256(offering.id() + "|" + offering.matchStatus() + "|"
-                    + secFacts + "|" + (campaign == null ? "" : campaign.sourceFingerprint()) + "|" + status);
-            Packet packet = store.savePacket(new PacketDraft(offering.radarCompanyId(), offering.id(), status,
-                    offering.matchStatus().name(), completeness(offering, terms, financials), confidence(offering, campaign),
-                    summary, analysis == null ? List.of() : analysis.bullCase(),
-                    analysis == null ? List.of() : analysis.bearCase(),
-                    analysis == null ? deterministicRisks(offering) : analysis.risks(), questions, discrepancies,
-                    analysis == null ? List.of("Monitor SEC amendments and campaign status changes.") : analysis.monitoringTriggers(),
-                    sourcesChecked, missing, fingerprint, evidence, financials));
-            if (packet.status() == PacketStatus.READY) {
-                if (notifications.queueReady(packet)) queued++;
-            } else if (notifications.queueNewConfirmed(notificationBaseline.get(offering.id()), offering, packet)) {
-                queued++;
+                storedFacts = offerings.facts(offering.id());
+                secFacts = "SEC_EDGAR".equals(offering.provenance()) ? storedFacts : Map.of();
+                List<FinancialPeriod> financials = offering.secFilingUrl() == null
+                        ? List.of() : financialExtractor.extract(offering, secFacts);
+                Packet previousPacket = store.findByOffering(offeringId).orElse(null);
+                if (previousPacket != null) financials = mergeFinancials(previousPacket.financials(), financials);
+                List<EvidenceDraft> evidence = offering.secFilingUrl() == null
+                        ? new ArrayList<>() : new ArrayList<>(secEvidence(offering, secFacts, financials));
+                if (offering.secFilingUrl() != null) evidence.addAll(financialExtractor.evidence(offering, secFacts));
+                Map<String, String> platformFacts = campaign == null ? Map.of() : campaign.facts();
+                if (campaign != null) evidence.addAll(platformEvidence(campaign));
+                EffectiveOfferingTerms.Projection terms = EffectiveOfferingTerms.resolve(offering, campaign, storedFacts);
+                List<String> discrepancies = new ArrayList<>(reconciler.reconcile(secFacts, platformFacts));
+                discrepancies.addAll(terms.issues());
+                if ("AMBIGUOUS".equals(storedFacts.get("_issuerCampaign.state")) || "ISSUER_MISMATCH".equals(storedFacts.get("_issuerCampaign.fetchStatus"))) discrepancies.add("Campaign link identity requires review; intermediary identity is not issuer identity");
+                Analysis analysis = queries.detail(offering.radarCompanyId()).latestAnalysis();
+                if (analysis == null || "DETERMINISTIC".equals(analysis.analysisOrigin())) aiFallbacks++;
+                PacketStatus status = status(offering, terms, financials, discrepancies);
+                if (status == PacketStatus.READY) ready++;
+                else if (status == PacketStatus.PARTIAL) partial++;
+                else if (status == PacketStatus.NEEDS_REVIEW) review++;
+                List<String> missing = missing(terms, financials);
+                List<String> questions = questions(offering, terms, financials, discrepancies);
+                String summary = summary(offering, analysis, status);
+                String fingerprint = ContentHash.sha256(offering.id() + "|" + offering.matchStatus() + "|"
+                        + secFacts + "|" + (campaign == null ? "" : campaign.sourceFingerprint()) + "|" + status);
+                Packet packet = store.savePacket(new PacketDraft(offering.radarCompanyId(), offering.id(), status,
+                        offering.matchStatus().name(), completeness(offering, terms, financials), confidence(offering, campaign),
+                        summary, analysis == null ? List.of() : analysis.bullCase(),
+                        analysis == null ? List.of() : analysis.bearCase(),
+                        analysis == null ? deterministicRisks(offering) : analysis.risks(), questions, discrepancies,
+                        analysis == null ? List.of("Monitor SEC amendments and campaign status changes.") : analysis.monitoringTriggers(),
+                        sourcesChecked, missing, fingerprint, evidence, financials));
+                if (packet.status() == PacketStatus.READY) {
+                    if (notifications.queueReady(packet)) queued++;
+                } else if (notifications.queueNewConfirmed(notificationBaseline.get(offering.id()), offering, packet)) {
+                    queued++;
+                }
+                if (campaign != null && notifications.queueMaterialChange(previousCampaign, campaign, packet)) queued++;
+                offerings.markResolution(offering.id(), offering.matchStatus().name(), offering.matchReason(), sourcesChecked);
+            } catch (RuntimeException | StackOverflowError error) {
+                // One company's page or filing must not cost the others their refresh, or the emails below.
+                if (targetOfferingId != null) throw error;
+                log.warn("diligence_offering_failed offeringId={}", offeringId, error);
+                errors.add("Offering " + offeringId + " could not be processed: " + error.getClass().getSimpleName());
             }
-            if (campaign != null && notifications.queueMaterialChange(previousCampaign, campaign, packet)) queued++;
-            offerings.markResolution(offering.id(), offering.matchStatus().name(), offering.matchReason(), sourcesChecked);
         }
         for (String platform : PLATFORM_SOURCES) {
             int requests = platformRequests.getOrDefault(platform, 0);
@@ -289,6 +332,15 @@ public class AutonomousDiligenceService {
         return new RunResult(companies.size(), considered, identities, campaigns, ready, partial, review,
                 platformErrors, aiFallbacks, queued, sends.sent(), sends.failed(), List.copyOf(errors), discovery,
                 nativeResult, nativeResult.reviewQueueBefore(), queueAfter, List.copyOf(refreshDiagnostics));
+    }
+
+    /** SEC filings do not say what a company does, so use the pages read above before deciding on alerts. */
+    private void describeCompany(long companyId, String siteDescription, String campaignDescription) {
+        if (siteDescription == null && campaignDescription == null) return;
+        radar.findCompany(companyId).ifPresent(company -> {
+            String description = PageDescription.combine(company.name(), siteDescription, campaignDescription);
+            if (description != null) radar.describeIfUnknown(companyId, description);
+        });
     }
 
     public Packet refresh(long packetId) {

@@ -9,32 +9,37 @@ import java.time.Duration;
 import org.springframework.stereotype.Component;
 import com.startupvalidationbot.radar.source.PublicSourceUrlPolicy;
 import com.startupvalidationbot.radar.source.SourceFetchException;
+import com.startupvalidationbot.radar.source.TimeLimit;
 
-/** At most one homepage, with robots checks and same-host HTTPS redirects only. */
+/** At most one homepage, with robots checks and same-site HTTPS redirects only. */
 @Component
 public class IssuerWebsiteClient {
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER).build();
+    private static final Duration PAGE_LIMIT = Duration.ofSeconds(30);
+    private final Duration limit;
     private long lastRequest;
 
+    public IssuerWebsiteClient() { this(PAGE_LIMIT); }
+    IssuerWebsiteClient(Duration limit) { this.limit = limit; }
+
+    /** Reads the page, its robots rules and any redirects within one overall time limit. */
     public String homepage(String website) {
+        return TimeLimit.call(limit, () -> read(website));
+    }
+
+    private String read(String website) {
         try {
             URI uri = require(website);
-            String host = uri.getHost();
-            HttpResponse<InputStream> robots = request(uri.resolve("/robots.txt"));
-            String rules;
-            try (InputStream input = robots.body()) {
-                if (robots.statusCode() != 200 && robots.statusCode() != 404) throw new IllegalStateException("Issuer robots policy unavailable");
-                rules = body(input, 64_000);
-            }
-            if (robots.statusCode() == 200 && disallowed(rules, uri.getRawPath())) throw new IllegalStateException("Issuer robots policy disallows homepage inspection");
+            String rules = robots(uri);
             for (int redirects = 0; redirects <= 2; redirects++) {
-                if (robots.statusCode() == 200 && disallowed(rules, uri.getRawPath())) throw new IllegalStateException("Issuer robots policy disallows redirected path");
+                if (disallowed(rules, uri.getRawPath())) throw new IllegalStateException("Issuer robots policy disallows homepage inspection");
                 HttpResponse<InputStream> response = request(uri);
                 try (InputStream input = response.body()) {
                     if (response.statusCode() >= 300 && response.statusCode() < 400) {
                         URI next = require(uri.resolve(response.headers().firstValue("Location").orElseThrow()).toString());
-                        if (!next.getHost().equalsIgnoreCase(host)) throw new IllegalStateException("Issuer cross-host redirect not followed");
+                        if (!sameSite(uri, next)) throw new IllegalStateException("Issuer cross-host redirect not followed");
+                        if (!next.getHost().equalsIgnoreCase(uri.getHost())) rules = robots(next);
                         uri = next;
                         continue;
                     }
@@ -53,10 +58,33 @@ public class IssuerWebsiteClient {
         }
     }
 
+    /** Returns the site's robots rules, empty when it has none. */
+    private String robots(URI page) throws java.io.IOException, InterruptedException, SourceFetchException {
+        URI uri = page.resolve("/robots.txt");
+        for (int redirects = 0; redirects <= 1; redirects++) {
+            HttpResponse<InputStream> response = request(uri);
+            try (InputStream input = response.body()) {
+                if (response.statusCode() == 404) return "";
+                if (response.statusCode() == 200) return body(input, 64_000);
+                if (response.statusCode() < 300 || response.statusCode() >= 400) break;
+                URI next = require(uri.resolve(response.headers().firstValue("Location").orElseThrow()).toString());
+                if (!sameSite(uri, next)) break;
+                uri = next;
+            }
+        }
+        throw new IllegalStateException("Issuer robots policy unavailable");
+    }
+
+    /** "acme.com" and "www.acme.com" are one site; most companies redirect one to the other. */
+    static boolean sameSite(URI left, URI right) {
+        return site(left).equals(site(right));
+    }
+    private static String site(URI uri) { return uri.getHost().toLowerCase(java.util.Locale.ROOT).replaceFirst("^www\\.", ""); }
+
     public static boolean disallowed(String robots, String path) {
         return RobotsRules.disallowed(robots, path);
     }
-    private synchronized HttpResponse<InputStream> request(URI uri) throws java.io.IOException, InterruptedException, SourceFetchException {
+    synchronized HttpResponse<InputStream> request(URI uri) throws java.io.IOException, InterruptedException, SourceFetchException {
         require(uri.toString());
         long delay = 1000 - (System.currentTimeMillis() - lastRequest);
         if (delay > 0) Thread.sleep(delay);
@@ -65,7 +93,7 @@ public class IssuerWebsiteClient {
                 .header("User-Agent", "StartupIntelligence/1.2B public offering research")
                 .header("Accept", "text/html,text/plain").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
     }
-    private static URI require(String value) throws SourceFetchException, java.io.IOException {
+    URI require(String value) throws SourceFetchException, java.io.IOException {
         URI uri = PublicSourceUrlPolicy.requirePublicHttpUrl(value);
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getPort() != -1 || uri.getFragment() != null) throw new SourceFetchException("Issuer URL must use public HTTPS without custom ports or fragments");
         for (var address : java.net.InetAddress.getAllByName(uri.getHost())) {

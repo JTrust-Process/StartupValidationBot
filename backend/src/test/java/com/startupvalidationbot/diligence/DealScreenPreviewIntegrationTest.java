@@ -58,7 +58,7 @@ class DealScreenPreviewIntegrationTest {
         save(3, "Closed Example", "Builds satellites and launch vehicles for space missions", LocalDate.now().minusDays(2));
         var before = counts();
         String page = mockMvc.perform(get(PATH).cookie(session())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(page).contains("Orbit Example", "Has warning signs (1)", "Left out: 1 closed, 1 outside your industries, 0 matched")
+        assertThat(page).contains("Orbit Example", "Not enough information (1)", "Left out: 1 closed, 1 outside your industries, 0 matched")
                 .doesNotContain("Corner Example", "Closed Example");
         assertThat(counts()).isEqualTo(before);
     }

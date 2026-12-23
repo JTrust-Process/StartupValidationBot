@@ -9,15 +9,15 @@ It reads what the bot already stores. It adds no table, query, source, schedule 
 | --- | --- | --- |
 | Recent cash | Never, because the bot stores only year-end cash | Year-end cash is zero, or would last under 6 more months at last year's loss |
 | Accountant's doubt | Never, because it is not read | Never |
-| Debt | Short- and long-term debt below year-end cash | Debt equal to or above cash |
+| Debt | Never, because year-end cash may be spent by now | Debt equal to or above cash |
 | Revenue | Above zero and higher than the year before | Zero, equal or lower |
 | Losses | A profit, or a smaller loss than the year before | Equal or larger loss |
 
 Anything else is unknown, and unknown never counts as clear.
 
 - **Fewest warning signs:** at least 4 clear, including the first two. Stored data cannot reach this group.
-- **Has warning signs:** at least 3 known, sorted by the number clear. Ties are listed by name, then id. A deal with no
-  warnings can be here, because the first two checks are still unknown.
+- **Has warning signs:** at least 3 known, sorted by the number clear. Ties are listed by name, then id. Stored data can
+  clear only revenue and losses, so every deal here has at least one warning.
 - **Not enough information:** fewer than 3 known. Listed by name, not ranked.
 
 Closed deals, other industries and rejected company matches are left out and counted.
@@ -28,5 +28,7 @@ Figures are not used when:
 - their date is unknown;
 - cash, debt or revenue is negative, or profit is exactly zero or larger than revenue;
 - the newest filing with figures omits them and only an older filing has them.
+
+A loss filed without its minus sign can show as a profit when it is no larger than revenue. The page says so.
 
 The 6, 12 and 18 month limits are judgment, not tested predictors. The checks do not predict returns.

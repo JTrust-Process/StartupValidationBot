@@ -125,9 +125,7 @@ public final class DealScreen {
         return counts + switch (group) {
             case FEWEST_WARNING_SIGNS -> "Recent cash and the accountant's report were both checked and clear.";
             case NOT_ENOUGH_INFORMATION -> "Fewer than 3 checks are known, so it is listed but not ranked.";
-            case HAS_WARNING_SIGNS -> warnings == 0
-                    ? "No warning was found, but it cannot move up while recent cash and the accountant's report are unknown."
-                    : "It cannot move up while recent cash and the accountant's report are not both known and clear.";
+            case HAS_WARNING_SIGNS -> "It cannot move up while recent cash and the accountant's report are not both known and clear.";
         };
     }
 
@@ -145,15 +143,17 @@ public final class DealScreen {
         return new Check(CheckType.RECENT_CASH, Result.UNKNOWN, "Recent cash is unknown. Year-end cash cannot show that it has enough today.");
     }
 
+    /** Compared with year-end cash, which may be spent by now, so this can warn but never clear. */
     private static Check debt(Map<Fact, BigDecimal> f) {
         BigDecimal cash = f.get(Fact.YEAR_END_CASH), shortTerm = f.get(Fact.SHORT_TERM_DEBT), longTerm = f.get(Fact.LONG_TERM_DEBT);
         BigDecimal known = zeroIfNull(shortTerm).add(zeroIfNull(longTerm));
         boolean complete = shortTerm != null && longTerm != null;
         if (cash == null || !complete && known.compareTo(cash) < 0 || shortTerm == null && longTerm == null)
             return new Check(CheckType.DEBT, Result.UNKNOWN, "Debt cannot be compared with cash because a figure is missing.");
-        boolean below = known.compareTo(cash) < 0;
-        return new Check(CheckType.DEBT, below ? Result.CLEAR : Result.WARNING, "Debt of " + (complete ? "" : "at least ")
-                + money(known) + (below ? " was below" : " was not below") + " cash of " + money(cash) + " at year-end.");
+        if (known.compareTo(cash) < 0) return new Check(CheckType.DEBT, Result.UNKNOWN, "Debt of " + money(known)
+                + " was below cash of " + money(cash) + " at year-end, but whether it still is depends on recent cash, which is unknown.");
+        return new Check(CheckType.DEBT, Result.WARNING, "Debt of " + (complete ? "" : "at least ")
+                + money(known) + " was not below cash of " + money(cash) + " at year-end.");
     }
 
     private static Check revenue(Map<Fact, BigDecimal> f) {

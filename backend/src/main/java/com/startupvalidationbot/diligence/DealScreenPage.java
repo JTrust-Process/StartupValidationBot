@@ -32,7 +32,8 @@ final class DealScreenPage {
                 """);
         html.append("<p>Preview, ").append(screen.asOf()).append("</p>\n")
                 .append("<p class=\"notice\">Research, not advice. This sorts deals by basic money checks from their SEC filings. ")
-                .append("It cannot tell you which ones will make money. Unknown never counts as good.</p>\n");
+                .append("It cannot tell you which ones will make money. Unknown never counts as good. ")
+                .append("If a company files a loss without its minus sign, it can show here as a profit.</p>\n");
         for (Group group : Group.values()) group(html, group, screen.deals().stream().filter(d -> d.group() == group).toList());
 
         html.append("<h2>What the bot doesn't know</h2>\n<p>Out of ").append(count(screen.deals().size(), "deal"))
@@ -49,7 +50,7 @@ final class DealScreenPage {
         html.append("<h2>").append(group.label()).append(" (").append(deals.size()).append(")</h2>\n<p>").append(switch (group) {
             case FEWEST_WARNING_SIGNS -> "At least 4 of 5 checks clear, including recent cash and the accountant's report. "
                     + "The bot can't read those two yet, so no deal can be here.";
-            case HAS_WARNING_SIGNS -> "At least 3 checks known, sorted by how many are clear. Deals with the same number are tied and listed by name.";
+            case HAS_WARNING_SIGNS -> "At least 3 checks known, including at least one warning. Sorted by how many are clear. Deals with the same number are tied and listed by name.";
             case NOT_ENOUGH_INFORMATION -> "Fewer than 3 checks known. Listed by name, not ranked.";
         }).append("</p>\n");
         deals.forEach(deal -> deal(html, deal));

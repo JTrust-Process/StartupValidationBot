@@ -24,18 +24,21 @@ class DealScreenTest {
 
     @Test void healthyFiguresStillCannotReachTheTopGroupBecauseCashAndDoubtAreUnknown() {
         var deal = only(new Fixture(1));
-        assertThat(results(deal)).containsExactly(UNKNOWN, UNKNOWN, CLEAR, CLEAR, CLEAR);
-        assertThat(deal.group()).isEqualTo(DealScreen.Group.HAS_WARNING_SIGNS);
-        assertThat(deal.reason()).contains("3 clear, 0 warnings and 2 unknown", "No warning was found, but it cannot move up");
+        assertThat(results(deal)).containsExactly(UNKNOWN, UNKNOWN, UNKNOWN, CLEAR, CLEAR);
+        assertThat(deal.group()).isEqualTo(DealScreen.Group.NOT_ENOUGH_INFORMATION);
+        assertThat(deal.reason()).contains("2 clear, 0 warnings and 3 unknown");
+        assertThat(check(deal, DEBT).explanation()).contains("was below cash", "recent cash, which is unknown");
     }
-    @Test void noCombinationOfStoredFiguresReachesTheTopGroup() {
+    @Test void noStoredFiguresReachTheTopGroupAndEveryDealWithWarningSignsHasAWarning() {
         String[] values = { null, "-5", "0", "1", "1000000", "900000000000" };
         for (String cash : values) for (String income : values) for (String revenue : values) for (String debt : values) {
             Fixture f = new Fixture(1);
             f.cash = cash; f.income = income; f.revenue = revenue; f.shortDebt = debt;
             var deal = only(f);
             assertThat(deal.group()).isNotEqualTo(DealScreen.Group.FEWEST_WARNING_SIGNS);
+            if (deal.group() == DealScreen.Group.HAS_WARNING_SIGNS) assertThat(deal.checks(WARNING)).isNotEmpty();
             assertThat(result(deal, RECENT_CASH)).isNotEqualTo(CLEAR);
+            assertThat(result(deal, DEBT)).isNotEqualTo(CLEAR);
             assertThat(result(deal, ACCOUNTANT_DOUBT)).isEqualTo(UNKNOWN);
         }
     }
@@ -68,7 +71,7 @@ class DealScreenTest {
         Fixture zero = new Fixture(1); zero.revenue = "0"; zero.cash = "0"; zero.shortDebt = "0"; zero.longDebt = "0"; zero.income = "0";
         assertThat(results(only(zero))).containsExactly(WARNING, UNKNOWN, WARNING, WARNING, UNKNOWN);
         Fixture debtFree = new Fixture(2); debtFree.shortDebt = "0"; debtFree.longDebt = "0";
-        assertThat(result(only(debtFree), DEBT)).isEqualTo(CLEAR);
+        assertThat(result(only(debtFree), DEBT)).isEqualTo(UNKNOWN);
         Fixture firstSales = new Fixture(3); firstSales.priorRevenue = "0";
         assertThat(result(only(firstSales), REVENUE)).isEqualTo(CLEAR);
     }
@@ -111,7 +114,7 @@ class DealScreenTest {
             assertThat(only(f).notes()).isNotEmpty();
         }
         Fixture edge = new Fixture(6); edge.filed = TODAY.minusMonths(12);
-        assertThat(only(edge).group()).isEqualTo(DealScreen.Group.HAS_WARNING_SIGNS);
+        assertThat(result(only(edge), REVENUE)).isEqualTo(CLEAR);
         Fixture lastYear = new Fixture(7); lastYear.latest = "2025"; lastYear.prior = "2024";
         assertThat(result(only(lastYear), REVENUE)).isEqualTo(CLEAR);
     }
@@ -150,8 +153,10 @@ class DealScreenTest {
     @Test void aProgressUpdateWithoutFiguresNeitherErasesNorRefreshesThem() {
         Fixture f = new Fixture(1); f.accession = "update";
         f.filings = List.of(filing("a1", "C", TODAY.minusDays(30)), filing("update", "C-U", TODAY.minusDays(1)));
-        f.evidence = List.of(evidence("a1", "cash", f.cash), evidence("a1", "revenue", f.revenue));
-        assertThat(result(only(f), DEBT)).isEqualTo(CLEAR);
+        f.evidence = List.of(evidence("a1", "cash", f.cash), evidence("a1", "revenue", f.revenue),
+                evidence("a1", "revenue", f.priorRevenue, PRIOR));
+        assertThat(only(f).facts()).containsKeys(DealScreen.Fact.YEAR_END_CASH, DealScreen.Fact.REVENUE);
+        assertThat(result(only(f), REVENUE)).isEqualTo(CLEAR);
         assertThat(only(f).figuresDate()).contains("filed " + TODAY.minusDays(30));
         f.filings = List.of(filing("a1", "C", TODAY.minusMonths(13)), filing("update", "C-U", TODAY.minusDays(1)));
         assertThat(results(only(f))).containsOnly(UNKNOWN);
@@ -170,14 +175,16 @@ class DealScreenTest {
         Fixture b = new Fixture(2); b.name = "beta";
         Fixture a = new Fixture(3); a.name = "Alpha";
         Fixture sameName = new Fixture(4); sameName.name = "Alpha";
+        for (Fixture f : List.of(weaker, b, a, sameName)) f.shortDebt = "2000000";
         Fixture unranked = new Fixture(5); unranked.name = "AAA"; unranked.periods = List.of();
         assertThat(screen(weaker, b, sameName, a, unranked).deals()).extracting(DealScreen.Deal::packetId).containsExactly(3L, 4L, 2L, 1L, 5L);
         assertThat(screen(unranked, a, sameName, b, weaker).deals()).extracting(DealScreen.Deal::packetId).containsExactly(3L, 4L, 2L, 1L, 5L);
     }
     @Test void pageEscapesStoredTextAndMakesNoRecommendation() {
-        Fixture f = new Fixture(1); f.name = "<script>alert(1)</script>"; f.url = "https://evil.example/\"><b>";
+        Fixture f = new Fixture(1); f.shortDebt = "2000000"; f.name = "<script>alert(1)</script>"; f.url = "https://evil.example/\"><b>";
         String page = DealScreenPage.render(screen(f));
-        assertThat(page).contains("&lt;script&gt;", "Research, not advice", "Fewest warning signs (0)", "Has warning signs (1)", "Risks to weigh")
+        assertThat(page).contains("&lt;script&gt;", "Research, not advice", "Fewest warning signs (0)", "Has warning signs (1)", "Risks to weigh",
+                "without its minus sign, it can show here as a profit")
                 .doesNotContain("<script", "evil.example");
         assertThat(page.toLowerCase()).doesNotContain(" buy", "invest in");
     }
@@ -210,8 +217,9 @@ class DealScreenTest {
     private static ResearchTriage.Filing filing(String accession, String form, LocalDate date) {
         return new ResearchTriage.Filing(accession, form, date, SEC);
     }
-    private static Evidence evidence(String accession, String key, String value) {
-        return new Evidence(1, "SEC_EDGAR", SEC, "SEC", key, value, LATEST, EvidenceClassification.SEC_FILED_FACT,
+    private static Evidence evidence(String accession, String key, String value) { return evidence(accession, key, value, LATEST); }
+    private static Evidence evidence(String accession, String key, String value, String period) {
+        return new Evidence(1, "SEC_EDGAR", SEC, "SEC", key, value, period, EvidenceClassification.SEC_FILED_FACT,
                 TODAY.atStartOfDay(), 95, "Filed", Map.of("accessionNumber", accession));
     }
     private static FinancialPeriod period(String label, String revenue, String income, String cash, String accession) {

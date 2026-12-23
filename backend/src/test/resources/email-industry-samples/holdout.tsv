@@ -46,8 +46,8 @@ OUT	TidyNest	Home	A cleaning service you can book in one tap. Secure payments by
 OUT	Metric Meadow	Analytics	See what changed in your traffic, search and revenue in one place. No new tracking script needed. It brings sources together, explains what matters and tells you where to focus next, then gives your AI agents read-only access through an API.
 OUT	Sunny Acres Farm	Agriculture	Pasture-raised eggs sold direct to families.
 OUT	Vista Critical Minerals	Unknown	An exploration company with antimony and tungsten claims.
-OUT	Regrow Bio	Health	A gene therapy company treating heart disease in dogs and people.
-OUT	Coil & Current	Unknown	Wireless charging pads for electric buses.
+IN	Regrow Bio	Health	A gene therapy company treating heart disease in dogs and people.
+IN	Coil & Current	Unknown	Wireless charging pads for electric buses.
 OUT	Fanline	Sports	A social app where sports fans predict scores and win prizes.
 OUT	The Launch Pad	Unknown	A local event venue and party space for families.
 UNKNOWN	Norwood 24 LLC	Reg CF	SEC-filed Regulation Crowdfunding issuer.

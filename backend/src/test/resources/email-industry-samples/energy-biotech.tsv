@@ -1,0 +1,72 @@
+IN	Halden Grid	Reg CF	Software that helps utilities balance power from wind and sun.
+IN	Voltbarrow	Reg CF	Fast chargers for electric trucks along freight routes.
+IN	Emberline Fusion	Reg CF	Building a compact fusion reactor.
+IN	Saltwick Cells	Reg CF	Sodium batteries that store electricity for a whole town.
+IN	Deepfall Heat	Reg CF	Drills for geothermal heat three miles underground.
+IN	Marlow Hydrogen	Reg CF	Makes clean hydrogen from seawater.
+IN	Curbwell	Reg CF	Turns street lamps into plugs for electric cars.
+IN	Tern Island Power	Reg CF	Wave machines that make electricity from the sea.
+IN	Oakfield Microgrids	Reg CF	Keeps hospitals running when the main power lines fail.
+IN	Suncrest Materials	Reg CF	A new coating that lets solar panels make a third more electricity.
+IN	Pennant Nuclear	Reg CF	Small reactors for remote mines.
+IN	Relode	Reg CF	Recovers lithium and cobalt from old car batteries.
+IN	Threadneedle Wind	Reg CF	Kites that fly high to capture wind power.
+IN	Brightmeter	Reg CF	Pays homes to use less electricity when demand peaks.
+IN	Karst Carbon	Reg CF	Pulls carbon dioxide from the air and stores it in rock.
+IN	Lumeris Bio	Reg CF	A treatment for a rare childhood muscle disease, now in phase 2 trials.
+IN	Fennel Genomics	Reg CF	Reads a baby's DNA in hours to find rare disorders.
+IN	Osprey Vaccines	Reg CF	A nasal vaccine for flu and COVID.
+IN	Cellarium	Reg CF	Grows human liver tissue for testing new medicines.
+IN	Wexcombe	Reg CF	Edits genes to cure sickle cell disease.
+IN	Myria Proteins	Reg CF	Uses yeast to brew proteins for food and medicine.
+IN	Hartwell Oncology	Reg CF	A pill that slows pancreatic cancer.
+IN	Phagewright	Reg CF	Viruses that kill drug-resistant bacteria.
+IN	Tallow Diagnostics	Reg CF	A blood test that spots Alzheimer's ten years early.
+IN	Senna Neuro	Reg CF	Stem cells that repair damaged spinal cords.
+IN	Greenmantle	Reg CF	Engineered microbes that feed corn without fertilizer.
+IN	Aldgate Antibodies	Reg CF	Designs antibodies for lupus.
+IN	Opal Regenerative	Reg CF	Prints skin for burn patients from their own cells.
+IN	Minnow Bio	Reg CF	Finds new drugs in deep sea sponges.
+IN	Quillon	Reg CF	A lab on a chip that tests water for bacteria in minutes.
+OUT	Route 9 Fuel Stop	Reg CF	Gas station with hot coffee and clean restrooms.
+OUT	Bright Spark Electric	Reg CF	Licensed electricians for homes and offices.
+OUT	Sunny Side Solar	Reg CF	We install solar panels on homes in Tucson. Free quotes.
+OUT	High Voltage Gym	Reg CF	Weight room, spin classes and energy drinks.
+OUT	Peak Form Supplements	Reg CF	Protein powder and vitamins for athletes.
+OUT	Lakeside Family Clinic	Reg CF	Walk-in medical care, flu shots and physicals.
+OUT	Pure Energy Healing	Reg CF	Reiki and crystal sessions for body and mind.
+OUT	Good Genes Denim	Reg CF	Vintage jeans and denim repair.
+OUT	Volt Energy Drink	Reg CF	A sugar-free energy drink with natural caffeine.
+OUT	Corner Drug Store	Reg CF	Prescriptions, greeting cards and snacks.
+OUT	Hillcrest Dental	Reg CF	Cleanings, whitening and implants.
+OUT	Battery Park Bagels	Reg CF	Fresh bagels and lox.
+OUT	Culture Club Yogurt	Reg CF	Probiotic frozen yogurt with live cultures.
+OUT	Propane Pete	Reg CF	Propane tank refills and grill rentals.
+OUT	Solar Eclipse Tanning	Reg CF	Tanning beds and spray tans.
+OUT	Second Skin Spa	Reg CF	Facials, stem cell serum treatments and massage.
+OUT	Homestead Heating & Air	Reg CF	Furnace repair and heat pump installation.
+OUT	Charge Up Coffee	Reg CF	Espresso cart with phone charging stations.
+OUT	Power Wash Pros	Reg CF	Pressure washing for driveways and decks.
+OUT	Happy Tails Vet	Reg CF	Checkups, vaccines and dental care for pets.
+OUT	The Lab Barbershop	Reg CF	Fades, beard trims and hot towels.
+OUT	Green Thumb Nursery	Reg CF	Plants, soil and organic fertilizer.
+OUT	Wind & Waves Kayaks	Reg CF	Kayak rentals and guided tours.
+OUT	Fusion Kitchen	Reg CF	Korean and Mexican fusion tacos.
+OUT	Reactor Laser Tag	Reg CF	Laser tag arena and birthday parties.
+OUT	Hope Physical Therapy	Reg CF	Physical therapy for knees, backs and shoulders.
+OUT	Wellspring IV Lounge	Reg CF	Vitamin drips that boost energy after a long night.
+OUT	Grid Iron Grill	Reg CF	Burgers, wings and football on every screen.
+OUT	Firewood Direct	Reg CF	Seasoned oak firewood delivered to your door.
+OUT	Honest Oil Change	Reg CF	Oil changes, batteries and brakes while you wait.
+OUT	Desert Sun Power	Energy	Solar panels and home batteries installed on your roof in one day.
+OUT	Two Brothers Solar	Energy	Family owned solar installer serving Fresno homeowners.
+OUT	Cedar Recovery	Health	Addiction treatment center with therapy groups for patients.
+OUT	Westgate Medical	Health	A medical clinic for diabetes, blood tests and vaccines.
+OUT	Glow Med Spa	Health	Laser treatment and stem cell facials.
+OUT	Amp Electric	Energy	Electricians who install home EV chargers and panels.
+OUT	QuickFuel	Energy	Gas station chain with EV charging and a car wash.
+OUT	Root & Vine Remedies	Health	Herbal medicine and natural supplements for pain.
+OUT	Iron Temple	Fitness	A gym with cold plunge, protein bar and massage therapy.
+OUT	Vital Greens	Food	Probiotic powder for gut health, energy and immunity.
+OUT	Northside Pharmacy	Health	Neighborhood pharmacy filling drug prescriptions and giving vaccines.
+OUT	Calm Minds	Health	Counseling and talk therapy for anxiety disorders.

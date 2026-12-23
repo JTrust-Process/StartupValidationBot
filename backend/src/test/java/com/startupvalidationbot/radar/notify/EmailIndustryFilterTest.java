@@ -66,6 +66,18 @@ class EmailIndustryFilterTest {
         assertThat(wronglyIncluded).isEmpty();
     }
 
+    /** Ordinary fuel stations, installers, clinics and gyms stay out. The missed companies are known. */
+    @Test void energyAndBiotechExamplesMakeOnlyTheKnownMistakes() throws IOException {
+        List<String> missed = new ArrayList<>();
+        for (Sample sample : samples("energy-biotech")) {
+            boolean included = decide(sample).included();
+            if (sample.label().equals("IN") && !included) missed.add(sample.name());
+            if (sample.label().equals("OUT")) assertThat(included).as(sample.name()).isFalse();
+        }
+        assertThat(missed).containsExactly("Curbwell", "Tern Island Power", "Brightmeter", "Karst Carbon", "Osprey Vaccines",
+                "Opal Regenerative", "Quillon");
+    }
+
     @Test void hardCasesMakeOnlyTheKnownMistakes() throws IOException {
         List<String> excluded = new ArrayList<>();
         List<String> included = new ArrayList<>();
@@ -98,7 +110,7 @@ class EmailIndustryFilterTest {
         var onlyAi = new EmailIndustryFilter("ai, not-an-industry");
         assertThat(onlyAi.industryLabels()).containsExactly("AI");
         assertThat(onlyAi.classify("Wick", List.of(), List.of("Satellites that watch forest fires from orbit.")).included()).isFalse();
-        assertThat(filter.industryLabels()).hasSize(7);
+        assertThat(filter.industryLabels()).hasSize(9);
     }
 
     @Test void deterministicAnalysisAddsNoEvidenceButAnAiAnalysisDoes() {

@@ -51,6 +51,21 @@ class EmailIndustryFilterTest {
                 "Appleton Pickers", "Regolith Supply", "Hazelgate", "Corbel Finance", "Drachma Lane", "Nightjar", "Cobble Trust");
     }
 
+    /** Written and scored before and after one pass on the fintech words. Records what still goes wrong. */
+    @Test void fintechExamplesMakeOnlyTheKnownMistakes() throws IOException {
+        List<String> missed = new ArrayList<>();
+        List<String> wronglyIncluded = new ArrayList<>();
+        for (Sample sample : samples("fintech")) {
+            boolean wanted = sample.label().equals("IN");
+            boolean actual = decide(sample).included();
+            if (wanted && !actual) missed.add(sample.name());
+            if (!wanted && actual) wronglyIncluded.add(sample.name());
+        }
+        assertThat(missed).containsExactly("Ambergate", "Zindel", "Climbwell", "Fennimore Markets", "Tidemark Escrow", "Cavendish Cover",
+                "Sundew", "Dovetail Ledger", "Quayside", "Bramble Wealth", "Nettleford", "Winslow Funds");
+        assertThat(wronglyIncluded).isEmpty();
+    }
+
     @Test void hardCasesMakeOnlyTheKnownMistakes() throws IOException {
         List<String> excluded = new ArrayList<>();
         List<String> included = new ArrayList<>();

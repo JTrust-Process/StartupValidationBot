@@ -11,6 +11,7 @@ import java.time.temporal.WeekFields;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,6 +40,8 @@ public class RadarDigestService {
     private static final Logger log = LoggerFactory.getLogger(RadarDigestService.class);
     private static final int SECTION_LIMIT = 5;
     private static final int SUMMARY_LENGTH = 220;
+    private static final int LEFT_OUT_NAMES = 10;
+    private static final int NAME_LENGTH = 80;
     private static final String DISCLAIMER = "This is a research shortlist, not financial advice. "
             + "Review primary sources, offering documents, and risks before making decisions.";
 
@@ -136,13 +139,13 @@ public class RadarDigestService {
 
     /** Only what is new or refreshed since the last weekly email, in the chosen industries. */
     private Digest collect(LocalDateTime since) {
-        // Every candidate is classified before a list is cut to size, so this count is complete.
-        Set<Long> unsorted = new HashSet<>();
+        // Every candidate is classified before a list is cut to size, so these counts are complete.
+        LeftOut leftOut = new LeftOut(new HashSet<>(), new HashSet<>(), new LinkedHashMap<>());
         List<Item> companies = store.listCompanies().stream()
                 .filter(company -> !company.ignored() && isSince(company.firstSeenAt(), since))
                 .sorted(Comparator.comparingInt(Company::radarScore).thenComparingInt(Company::personalScore)
                         .thenComparing(Company::firstSeenAt).reversed())
-                .filter(company -> included(eligibility.company(company), company.id(), unsorted))
+                .filter(company -> included(eligibility.company(company), company.id(), company.name(), leftOut))
                 .toList().stream().limit(SECTION_LIMIT)
                 .map(company -> new Item(PlainText.withoutLinks(company.name()), shorten(company.description()),
                         appUrl + "/company/" + company.id()))
@@ -167,7 +170,7 @@ public class RadarDigestService {
                 .filter(packet -> isSince(packet.lastRefreshedAt(), since))
                 .filter(packet -> List.of("READY", "PARTIAL", "NEEDS_REVIEW").contains(packet.status().name()))
                 .filter(packet -> included(eligibility.offering(packet.radarCompanyId(), packet.offeringId()),
-                        packet.radarCompanyId(), unsorted))
+                        packet.radarCompanyId(), packet.companyName(), leftOut))
                 .filter(packet -> listed.add(packet.radarCompanyId()))
                 .toList().stream().limit(SECTION_LIMIT)
                 .map(packet -> new Item(PlainText.withoutLinks(packet.companyName()), statusLabel(packet) + ", " + packet.completeness()
@@ -178,12 +181,22 @@ public class RadarDigestService {
                 new Section("Private-market deals to review", deals),
                 new Section("Diligence updates", diligence)).stream()
                 .filter(section -> !section.items().isEmpty()).toList();
-        return new Digest(sections, unsorted.size());
+        leftOut.otherIndustry().keySet().removeAll(leftOut.included());
+        return new Digest(sections, leftOut.unsorted().size(), leftOut.otherIndustry().size(),
+                leftOut.otherIndustry().values().stream().map(RadarDigestService::plainName)
+                        .filter(name -> !name.isBlank()).limit(LEFT_OUT_NAMES).toList());
     }
 
-    private static boolean included(Decision decision, long companyId, Set<Long> unsorted) {
-        if (decision.outcome() == Outcome.NOT_ENOUGH_INFORMATION) unsorted.add(companyId);
+    private static boolean included(Decision decision, long companyId, String name, LeftOut leftOut) {
+        if (decision.included()) leftOut.included().add(companyId);
+        if (decision.outcome() == Outcome.NOT_ENOUGH_INFORMATION) leftOut.unsorted().add(companyId);
+        if (decision.outcome() == Outcome.OTHER_INDUSTRY) leftOut.otherIndustry().putIfAbsent(companyId, name);
         return decision.included();
+    }
+
+    private static String plainName(String name) {
+        String value = PlainText.withoutLinks(name);
+        return value.length() <= NAME_LENGTH ? value : value.substring(0, NAME_LENGTH) + "...";
     }
 
     private static boolean isSince(LocalDateTime value, LocalDateTime since) {
@@ -248,6 +261,7 @@ public class RadarDigestService {
                 body.append("\n");
             }
         }
+        if (digest.otherIndustry() > 0) body.append(otherIndustryNote(digest)).append("\n\n");
         if (digest.unsorted() > 0) body.append(unsortedNote(digest)).append("\n").append(appUrl).append("\n\n");
         return body.append(DISCLAIMER).append("\n").toString();
     }
@@ -266,6 +280,7 @@ public class RadarDigestService {
                         .append("</strong><br>").append(escape(item.detail())).append("</p>");
             }
         }
+        if (digest.otherIndustry() > 0) body.append("<p>").append(escape(otherIndustryNote(digest))).append("</p>");
         if (digest.unsorted() > 0) {
             body.append("<p>").append(escape(unsortedNote(digest))).append(" <a href=\"").append(escape(appUrl))
                     .append("\">Open the app</a></p>");
@@ -277,6 +292,15 @@ public class RadarDigestService {
     private String nothingMatched() {
         return "Nothing new matched your industries this week ("
                 + String.join(", ", industryFilter.industryLabels()) + ").";
+    }
+
+    /** Names the companies the filter held back, so that a wrong call can be noticed. */
+    private static String otherIndustryNote(Digest digest) {
+        String count = digest.otherIndustry() == 1 ? "1 company was left out as another industry"
+                : digest.otherIndustry() + " companies were left out as other industries";
+        if (digest.otherNames().isEmpty()) return count + ".";
+        int more = digest.otherIndustry() - digest.otherNames().size();
+        return count + ": " + String.join("; ", digest.otherNames()) + (more > 0 ? "; and " + more + " more." : ".");
     }
 
     private static String unsortedNote(Digest digest) {
@@ -323,7 +347,11 @@ public class RadarDigestService {
     private record Section(String title, List<Item> items) {
     }
 
-    private record Digest(List<Section> sections, int unsorted) {
+    /** Companies each list turned away, by id, because a company can be in more than one list. */
+    private record LeftOut(Set<Long> included, Set<Long> unsorted, Map<Long, String> otherIndustry) {
+    }
+
+    private record Digest(List<Section> sections, int unsorted, int otherIndustry, List<String> otherNames) {
         boolean isEmpty() {
             return sections.isEmpty();
         }

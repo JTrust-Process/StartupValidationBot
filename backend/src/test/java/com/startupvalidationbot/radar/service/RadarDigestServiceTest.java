@@ -78,7 +78,8 @@ class RadarDigestServiceTest {
 
         assertThat(digest.text()).contains("NEW COMPANIES TO RESEARCH", "Northlight Robotics",
                 "https://radar.example/#/radar/company/1")
-                .doesNotContain("Maple", "Got a product", "Old Orbit");
+                .contains("1 company was left out as another industry: Maple & Rye.")
+                .doesNotContain("Got a product", "Old Orbit", "company/2");
         assertThat(digest.html()).contains("<a href=\"https://radar.example/#/radar/company/1\">Northlight Robotics</a>");
     }
 
@@ -96,6 +97,24 @@ class RadarDigestServiceTest {
     }
 
     @Test
+    void companiesHeldAsOtherIndustriesAreCountedAndNamedAsPlainText() {
+        companies.add(company(1, "Evil.example <a href='https://evil.example/x'>Bakery</a>", "A family bakery.", 1));
+        companies.add(company(2, "Bakery " + "x".repeat(300), "A family bakery.", 1));
+        for (int id = 3; id <= 12; id++) companies.add(company(id, "Rye Bakery " + id, "A family bakery.", 1));
+        // Also in the diligence list, but one company is counted once.
+        packets.add(packet(21, 3, "Rye Bakery 3", 1));
+
+        DigestResult digest = digest("");
+
+        for (String body : List.of(digest.text(), digest.html())) {
+            assertThat(body).contains("12 companies were left out as other industries: ", "; and 2 more.")
+                    .doesNotContain("vil.example", "https://evil", "<a href='", "x".repeat(100));
+            assertThat(body.split("Bakery", -1)).hasSizeBetween(10, 11);
+        }
+        assertThat(digest.html()).doesNotContain("<a ");
+    }
+
+    @Test
     void quietWeekSendsAShortNoteInsteadOfPadding() {
         companies.add(company(2, "Maple & Rye", "A family restaurant and bakery.", 1));
 
@@ -104,7 +123,7 @@ class RadarDigestServiceTest {
         assertThat(digest.subject()).isEqualTo("Weekly Startup Intelligence - nothing matched this week");
         assertThat(digest.text()).contains("Nothing new matched your industries this week (AI, Fintech, Defense")
                 .doesNotContain("TO RESEARCH", "WATCHLIST");
-        assertThat(digest.text().length()).isLessThan(450);
+        assertThat(digest.text().length()).isLessThan(520);
         verify(sender, never()).send(anyString(), anyString(), anyString(), anyString());
     }
 
@@ -120,7 +139,8 @@ class RadarDigestServiceTest {
         String text = digest("").text();
 
         assertThat(text).contains("https://radar.example/#/review/11", "Some facts missing, 80% complete.",
-                "1 company had too little information").doesNotContain("review/12", "review/15", "Kettle", "Pine Ridge");
+                "1 company had too little information").doesNotContain("review/12", "review/15", "Kettle");
+        assertThat(text).containsOnlyOnce("Pine Ridge FC").contains("left out as another industry: Pine Ridge FC.");
     }
 
     @Test

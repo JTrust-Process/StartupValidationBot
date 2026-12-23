@@ -82,6 +82,8 @@ Company alerts and the weekly email only cover the industries in
 - A company with too little information to sort gets no alert. The weekly email says how many there were.
   An alert held for this reason is not sent later, but a packet refreshed after the company has a
   description can still appear in the weekly email.
+- The weekly email also counts the new or refreshed companies left out as other industries and names up
+  to 10, so that a wrong call can be noticed.
 - SEC filings give a company's business only in PDF exhibits, which the bot does not read. For a company
   known only from filings, a diligence run stores a short description from the pages it already reads: the
   homepage named in the filing and the verified campaign page. Title, description tag and first heading only,

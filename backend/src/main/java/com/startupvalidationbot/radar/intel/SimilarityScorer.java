@@ -98,6 +98,7 @@ public final class SimilarityScorer {
         if (categoryOverlap >= 0.6 && sharedCategories >= 2) return "Likely competitor";
         if (categoryOverlap >= 0.34 || (sharedCategories >= 2 && sameSector)) return "Adjacent company";
         if (sharedTrend) return "Same emerging trend";
+        if (sameSector && sharedCategories == 0) return "Same sector";
         return "Shares categories";
     }
 

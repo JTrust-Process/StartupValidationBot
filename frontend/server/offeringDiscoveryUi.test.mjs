@@ -40,6 +40,9 @@ test('Deal Scout handoff is user submitted and carries public offering identity'
     source('services/dealService.ts')
   ]);
   assert.match(page, /offeringDiscoveryId/);
+  const offeringPrefill = page.slice(page.indexOf('async function prefillFromOffering('), page.indexOf('async function prefillFromRadar('));
+  assert.match(offeringPrefill, /const securityType = diligenceSecurityType\(offering\.securityType\)/);
+  assert.match(offeringPrefill, /\bsecurityType,\s*liquidity:/);
   assert.match(page, /SEC-filed Regulation Crowdfunding offering/);
   assert.match(page, /form\.addEventListener\('submit'/);
   assert.match(service, /An SEC-filed offering statement exists/);

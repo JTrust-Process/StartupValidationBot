@@ -77,6 +77,17 @@ class PageDescriptionTest {
         }
     }
 
+    /** Java lowercases a long run of this letter very slowly. */
+    @ParameterizedTest
+    @ValueSource(strings = { "<a", "</a", "<a ", "<meta ", "<meta name='", "<meta name='description' content='", "<title>", "<a href='" })
+    void veryLongNamesAreReadQuickly(String start) {
+        String html = start + "\u0130".repeat(1_000_000);
+        for (String page : List.of(html, html + ">", html + "'>", html + "</title>")) {
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> { PageDescription.from(page); });
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> { ExplicitCampaignLinks.outboundAnchors(page); });
+        }
+    }
+
     @Test
     void readsUnquotedAttributesAndTextBeforeABrokenEnding() {
         assertThat(PageDescription.from("<META NAME=description content=\"We build drones for farms\"><!-- never closed"))

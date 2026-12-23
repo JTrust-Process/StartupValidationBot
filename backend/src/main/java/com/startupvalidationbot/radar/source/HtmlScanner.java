@@ -13,6 +13,7 @@ import java.util.Set;
 public final class HtmlScanner {
     private static final Set<String> SKIPPED = Set.of("script", "style", "textarea", "template");
     private static final int MAX_ATTRIBUTES = 50;
+    private static final int MAX_NAME_LENGTH = 50;
 
     public interface Visitor {
         void open(String name, Map<String, String> attributes);
@@ -57,7 +58,7 @@ public final class HtmlScanner {
         if (first == '!' || first == '?') return skipPast(">", position);
         boolean closing = first == '/';
         if (closing) position++;
-        String name = word("/>").toLowerCase(Locale.ROOT);
+        String name = name(word("/>"));
         Map<String, String> attributes = new HashMap<>();
         if (!attributes(attributes)) return false;
         if (closing) {
@@ -78,7 +79,7 @@ public final class HtmlScanner {
             }
             int start = position++;
             word("/>=");
-            String name = html.substring(start, position).toLowerCase(Locale.ROOT);
+            String name = name(html.substring(start, position));
             while (position < html.length() && isSpace()) position++;
             String value = "";
             if (position < html.length() && html.charAt(position) == '=') {
@@ -97,6 +98,11 @@ public final class HtmlScanner {
             }
             if (attributes.size() < MAX_ATTRIBUTES) attributes.putIfAbsent(name, value);
         }
+    }
+
+    /** No real name is this long, and Java lowercases some long text very slowly. */
+    private static String name(String word) {
+        return word.length() > MAX_NAME_LENGTH ? "" : word.toLowerCase(Locale.ROOT);
     }
 
     private boolean skipElement(String name) {

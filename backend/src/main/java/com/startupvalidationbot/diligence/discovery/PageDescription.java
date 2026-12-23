@@ -77,10 +77,9 @@ public final class PageDescription {
             } else if (name.equals("meta")) {
                 String content = attributes.getOrDefault("content", "");
                 if (content.isBlank()) return;
-                String key = attributes.getOrDefault("name", attributes.getOrDefault("property", ""))
-                        .toLowerCase(Locale.ROOT);
-                if (key.equals("description") && description == null) description = content;
-                if (socialDescription == null && key.matches("(og|twitter):description")) socialDescription = content;
+                String key = attributes.getOrDefault("name", attributes.getOrDefault("property", ""));
+                if (key.equalsIgnoreCase("description") && description == null) description = content;
+                if (socialDescription == null && key.matches("(?i)(og|twitter):description")) socialDescription = content;
             }
         }
 

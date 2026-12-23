@@ -25,6 +25,7 @@ import com.startupvalidationbot.diligence.platform.PlatformOfferingEnricher;
 import com.startupvalidationbot.diligence.discovery.CampaignDiscoveryDomain;
 import com.startupvalidationbot.diligence.discovery.CampaignDiscoveryService;
 import com.startupvalidationbot.diligence.discovery.AuthoritativeCampaignResolver;
+import com.startupvalidationbot.diligence.discovery.PageDescription;
 import com.startupvalidationbot.offering.IntermediaryRegistry;
 import com.startupvalidationbot.radar.CompanyIdentity;
 import com.startupvalidationbot.offering.OfferingDomain.MatchStatus;
@@ -145,10 +146,13 @@ public class AutonomousDiligenceService {
                         offering.matchConfidence(), offering.matchReason())).offering();
             }
             if (offering.matchStatus() == MatchStatus.CONFIRMED) identities++;
+            String siteDescription = null;
+            String campaignDescription = null;
             Map<String, String> storedFacts = offerings.facts(offering.id());
             if (authoritativeCampaignResolver != null && "SEC_EDGAR".equals(offering.provenance())) {
                 var resolution = authoritativeCampaignResolver.resolve(offering, storedFacts);
                 offerings.recordCampaignResolution(offering.id(), resolution.metadata());
+                siteDescription = resolution.siteDescription();
                 secCounts.merge("campaignLink" + resolution.state(), 1, Integer::sum);
                 if (resolution.url() != null) {
                     offerings.attachCampaignUrl(offering.id(), resolution.platform(), resolution.url());
@@ -190,6 +194,7 @@ public class AutonomousDiligenceService {
                                     observed.discountPercent(), observed.targetAmount(), observed.maximumAmount(), observed.amountRaised(), observed.investorCount(),
                                     observed.deadline(), observed.headline(), Map.copyOf(verifiedFacts), observed.sourceFingerprint(), observed.lastCheckedAt(), observed.lastVerifiedAt());
                             campaign = store.upsertCampaign(observed);
+                            campaignDescription = observed.facts().get("_page.description");
                             campaigns++;
                             platformCampaigns.merge(platform, 1, Integer::sum);
                             successfulCoverage.add(offering.radarCompanyId() + "|" + platform);
@@ -232,6 +237,7 @@ public class AutonomousDiligenceService {
                         offering, campaignLink, outcome, "No independently verified public page: " + campaignLink.explanation(), 0);
             }
             store.recordCampaignObservation(pageObservation);
+            describeCompany(offering.radarCompanyId(), siteDescription, campaignDescription);
             secCounts.merge("verificationHttpRequests", pageObservation.httpRequests(), Integer::sum);
             secCounts.merge("verification" + pageObservation.pageState().name(), 1, Integer::sum);
 
@@ -289,6 +295,15 @@ public class AutonomousDiligenceService {
         return new RunResult(companies.size(), considered, identities, campaigns, ready, partial, review,
                 platformErrors, aiFallbacks, queued, sends.sent(), sends.failed(), List.copyOf(errors), discovery,
                 nativeResult, nativeResult.reviewQueueBefore(), queueAfter, List.copyOf(refreshDiagnostics));
+    }
+
+    /** SEC filings do not say what a company does, so use the pages read above before deciding on alerts. */
+    private void describeCompany(long companyId, String siteDescription, String campaignDescription) {
+        if (siteDescription == null && campaignDescription == null) return;
+        radar.findCompany(companyId).ifPresent(company -> {
+            String description = PageDescription.combine(company.name(), siteDescription, campaignDescription);
+            if (description != null) radar.describeIfUnknown(companyId, description);
+        });
     }
 
     public Packet refresh(long packetId) {

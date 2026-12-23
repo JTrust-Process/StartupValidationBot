@@ -56,4 +56,16 @@ class AuthoritativeCampaignResolverTest {
         assertThat(result.state()).isEqualTo("CONFIRMED"); assertThat(result.observedAt()).isEqualTo("2026-08-01T12:00:00");
         verifyNoInteractions(client);
     }
+    @Test void homepageAlsoSaysWhatTheIssuerDoes() {
+        when(client.homepage("https://acme.example")).thenReturn("<title>Acme</title><h1>Robots for warehouses</h1>");
+        for (String filed : java.util.List.of("https://acme.example", "http://acme.example", "acme.example")) {
+            var result = resolver.resolve(offering(), Map.of("issuerWebsite", filed));
+            assertThat(result.siteDescription()).isEqualTo("Acme. Robots for warehouses.");
+            assertThat(result.metadata().values()).noneMatch(value -> value.contains("Robots"));
+        }
+    }
+    @Test void fundingPlatformPageFiledAsTheWebsiteDoesNotDescribeTheIssuer() {
+        when(client.homepage("https://wefunder.com/acme")).thenReturn("<title>Invest in startups you love</title>");
+        assertThat(resolver.resolve(offering(), Map.of("issuerWebsite", "https://wefunder.com/acme")).siteDescription()).isNull();
+    }
 }

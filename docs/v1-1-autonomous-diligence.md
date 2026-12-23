@@ -82,6 +82,11 @@ Company alerts and the weekly email only cover the industries in
 - A company with too little information to sort gets no alert. The weekly email says how many there were.
   An alert held for this reason is not sent later, but a packet refreshed after the company has a
   description can still appear in the weekly email.
+- SEC filings give a company's business only in PDF exhibits, which the bot does not read. For a company
+  known only from filings, a diligence run stores a short description from the pages it already reads: the
+  homepage named in the filing and the verified campaign page. Title, description tag and first heading only,
+  with no AI. A description from any other source is never replaced. If neither page can be read, the
+  company stays in the "too little information" count.
 - Watchlist companies are not filtered by industry. They appear only if seen in the last seven days.
 - `New confirmed offering` is used only when the latest SEC filing is an original Form C. A first alert
   based on a C/A or C-U says that it is an amendment or a progress update to an existing offering.

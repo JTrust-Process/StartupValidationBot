@@ -33,7 +33,11 @@ import com.startupvalidationbot.diligence.notification.DiligenceNotificationServ
 import com.startupvalidationbot.diligence.notification.DiligenceEmailSender;
 import com.startupvalidationbot.diligence.platform.PlatformHttpClient;
 import com.startupvalidationbot.diligence.platform.RepublicOfferingEnricher;
+import com.startupvalidationbot.diligence.discovery.AuthoritativeCampaignResolver;
+import com.startupvalidationbot.diligence.discovery.IssuerWebsiteClient;
 import com.startupvalidationbot.radar.RadarStore;
+import com.startupvalidationbot.radar.notify.EmailEligibilityService;
+import com.startupvalidationbot.radar.notify.EmailIndustryFilter.Outcome;
 import com.startupvalidationbot.radar.service.RadarQueryService;
 
 @SpringBootTest
@@ -49,6 +53,7 @@ class RefreshPreservationIntegrationTest {
     @Autowired RadarQueryService queries;
     @Autowired SecFinancialExtractor financials;
     @Autowired EvidenceReconciler reconciler;
+    @Autowired EmailEligibilityService eligibility;
     long companyId;
 
     @ParameterizedTest @ValueSource(strings = { "extended", "completed", "terminated", "withdrawn" })
@@ -321,6 +326,41 @@ class RefreshPreservationIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT last_status FROM radar_platform_source_state WHERE platform='REPUBLIC'", String.class)).isEqualTo("DEGRADED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM deal_workspaces", Integer.class)).isZero();
         verify(http).get(any(), any());
+    }
+
+    @Test
+    void homepageDescribesACompanyKnownOnlyFromSecFilingsBeforeAlertsAreDecided() {
+        String placeholder = RadarStore.SEC_ONLY_DESCRIPTION;
+        jdbc.update("UPDATE radar_companies SET description=? WHERE id=?", placeholder, companyId);
+        Offering offering = offerings.upsert(candidate(ACCESSION, "C", RetrievalQuality.PARTIAL_DETAIL, "SAFE", "100000",
+                "1050000", "2027-08-17", "https://refresh.example"), confirmed()).offering();
+        assertThat(eligibility.offering(companyId, offering.id()).outcome()).isEqualTo(Outcome.NOT_ENOUGH_INFORMATION);
+        IssuerWebsiteClient website = mock(IssuerWebsiteClient.class);
+        when(website.homepage("https://refresh.example")).thenReturn(
+                "<meta name='description' content='Autonomous drones for military reconnaissance.'>");
+        DiligenceNotificationService notifications = mock(DiligenceNotificationService.class);
+        when(notifications.sendPending()).thenReturn(new DiligenceNotificationService.SendCounts(0, 0));
+        List<Boolean> includedWhenQueued = new java.util.ArrayList<>();
+        when(notifications.queueNewConfirmed(any(), any(), any())).thenAnswer(call ->
+                includedWhenQueued.add(eligibility.offering(companyId, offering.id()).included()));
+        var service = new AutonomousDiligenceService(diligence, offerings, radar, queries, financials, reconciler,
+                notifications, List.of(), 25);
+        service.setAuthoritativeCampaignResolver(new AuthoritativeCampaignResolver(website));
+
+        service.run();
+
+        assertThat(description()).isEqualTo("Autonomous drones for military reconnaissance.");
+        assertThat(includedWhenQueued).containsExactly(true);
+        // The next SEC filing arrives with the placeholder again and must not erase it.
+        radar.upsertCompany(new com.startupvalidationbot.radar.RadarDomain.Candidate("sec", "1", "Refresh Fixture",
+                "https://refresh.example", placeholder, "Unknown", List.of("Reg CF"), null, null, null, null, "",
+                com.startupvalidationbot.radar.RadarDomain.EvidenceClassification.PUBLIC_OFFICIAL));
+        radar.describeIfUnknown(companyId, "Something else entirely");
+        assertThat(description()).isEqualTo("Autonomous drones for military reconnaissance.");
+    }
+
+    private String description() {
+        return jdbc.queryForObject("SELECT description FROM radar_companies WHERE id=?", String.class, companyId);
     }
 
     @Test

@@ -15,6 +15,7 @@ import com.startupvalidationbot.offering.OfferingDomain.Candidate;
 import com.startupvalidationbot.offering.OfferingSourceAdapter;
 import com.startupvalidationbot.offering.PlatformNormalizer;
 import com.startupvalidationbot.radar.CompanyIdentity;
+import com.startupvalidationbot.radar.RadarStore;
 
 @Component
 public class SecNativeOfferingAdapter implements NativeOfferingSourceAdapter {
@@ -73,7 +74,7 @@ public class SecNativeOfferingAdapter implements NativeOfferingSourceAdapter {
                 candidate.intermediaryName(), candidate.securityType(), candidate.amountRaised(),
                 candidate.targetAmount(), candidate.maximumAmount(), candidate.valuationOrCap(),
                 candidate.minimumInvestment(), null, candidate.deadline(), null,
-                "SEC-filed Regulation Crowdfunding issuer.", candidate.issuerCik(), candidate.accessionNumber(),
+                RadarStore.SEC_ONLY_DESCRIPTION, candidate.issuerCik(), candidate.accessionNumber(),
                 candidate.fileNumber(), candidate.secFilingUrl(), candidate.filingType(), candidate.filingDate(),
                 Map.copyOf(evidence), retrievedAt);
     }

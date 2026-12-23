@@ -1,0 +1,51 @@
+# expected	name	categories	description (all companies here are made up)
+IN	Northlight Robotics	Unknown	Northlight builds warehouse robots that unload trailers without human help.
+IN	Halcyon Defense Systems	Unknown	We make counter-drone sensors for bases and border posts.
+IN	LedgerSpan	Fintech	LedgerSpan is payment processing infrastructure for marketplaces.
+IN	Quillstone AI	Artificial Intelligence	Quillstone reads insurance claims with machine learning and flags missing documents.
+IN	Orbit Tern	Unknown	Small satellites that watch methane leaks from low Earth orbit.
+IN	Veridian Silicon	Unknown	Veridian designs low-power chips for hearing aids and wearables. Our first wafer is due this year.
+IN	Saltmarsh Cyber	Unknown	Ransomware recovery for hospitals. We restore systems in hours, not weeks.
+IN	Copperline	Unknown	Copperline lets freight brokers pay carriers instantly with stablecoins.
+IN	Tessera Labs	Reg CF	AI agents that write and test firmware.
+IN	Kestrel Aero	Unknown	Kestrel is building an uncrewed cargo aircraft. The unmanned system carries 300 pounds for 200 miles.
+IN	TableTalk	Unknown	An AI phone agent for restaurants that takes reservations and answers calls.
+IN	Fernway	Unknown	Fernway is a digital bank for freelancers.
+IN	Brightwell Photonics	Unknown	Optical interconnects using silicon photonics for data centers.
+IN	PatchPilot	Developer Tools	PatchPilot finds and fixes known vulnerabilities in open source packages before a breach.
+IN	Ironbark Dynamics	Unknown	Hypersonic test vehicles for the Department of Defense and its suppliers.
+IN	SwarmKeep	Unknown	Autonomous drones that inspect power lines and wind turbines.
+IN	Meridian Lend	Unknown	A lending platform that scores small business loans using bank data.
+IN	Glasswing	Unknown	Computer vision that spots defects on assembly lines.
+IN	Tidewater Autonomy	Unknown	Autonomous vessels that map the sea floor for ports and navies.
+IN	KeyHarbor	Unknown	Passwordless sign-in and identity security for remote teams.
+IN	Baristabot	Unknown	A robot barista for airports and offices. The robotic arm pulls espresso and uses AI vision to pour milk.
+IN	SEC Only Aerospace Inc.	Reg CF	SEC-filed Regulation Crowdfunding issuer.
+OUT	Maple & Rye	Unknown	Maple & Rye is a family restaurant and bakery opening its second location.
+OUT	Copper Creek Distilling	Reg CF	Small-batch bourbon made with local corn.
+OUT	Glow Theory	Beauty	A skincare brand that uses AI to pick your routine.
+OUT	Riverbend Coworking	Unknown	A coworking space and event space for local artists.
+OUT	Main Street Defense	Unknown	Self-defense classes for women and teens at our two gyms.
+OUT	Hartwell Law	Unknown	A criminal defense attorney network that helps people find legal help.
+OUT	Crunch Valley	Food	Organic potato chips and tortilla chips made with avocado oil.
+OUT	LoopSurvey	Marketing, Artificial Intelligence	Do customers who found you on a podcast spend more per order than those who found you on social media? Add a question to your thank-you page and link the answers to orders. In your favorite chat assistant, compare revenue and average order value by channel, draft a follow-up question and schedule a weekly report. AI connections start at $19 a month.
+OUT	AdTrail	Marketing	AdTrail connects your ad traffic to real revenue, so you can see which campaigns create paying customers.
+OUT	PingYard	Developer Tools	Uptime monitoring, SSL and domain expiry alerts and incident automation, free during launch.
+OUT	Harbor Street Pictures	Unknown	An independent feature film about a rocket scientist who returns home.
+OUT	Greenacre Homes	Unknown	We buy and renovate apartments. Investors get interest payments every quarter.
+OUT	Bluebird Pet	Unknown	Grain-free dog treats with a subscription box.
+OUT	Pine Ridge FC	Sports	A professional soccer club for the northern counties.
+OUT	Clearbrook Water	Unknown	A countertop machine that makes drinking water from air.
+OUT	Sunpatch Energy	Unknown	Community solar farms. Members get lower energy payments each month.
+OUT	Harvest Lane	Unknown	A farmers market app that helps you find fresh food and improves food security.
+OUT	FlowDesk	Productivity	A platform to plan projects, share notes and manage team workflows in one application.
+OUT	Honor Brew	Unknown	A veteran-owned coffee company. We offer a military discount and give back to military families.
+OUT	StorySprout	Education	Printed story books for children, mailed every month.
+OUT	Lumen Yoga	Unknown	A yoga studio with a meditation space and juice bar.
+OUT	Trailhead Goods	E-commerce	A marketplace for used camping gear.
+UNKNOWN	Bexley Holdings LLC	Reg CF	SEC-filed Regulation Crowdfunding issuer.
+UNKNOWN	Tamarack Ventures, Inc.	Unknown	-
+UNKNOWN	Ostrava Inc.	Unknown	Ostrava Inc.
+AD	Got a product that deserves	Tech	Reach more than 25,000,000 potential customers. Introduce your product or crowdfunding project to our audience. Explore smart gadgets and unique gift ideas powered by AI.
+AD	Want to sell more this holiday	Unknown	List your product with our network of robot and gadget fans.
+AD	GadgetReach	Tech	Promote your product to AI and robotics fans. Submit your product today and reach potential customers.

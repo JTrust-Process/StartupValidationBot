@@ -1,0 +1,105 @@
+package com.startupvalidationbot.radar.notify;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import com.startupvalidationbot.radar.RadarDomain.Analysis;
+import com.startupvalidationbot.radar.RadarDomain.Company;
+import com.startupvalidationbot.radar.notify.EmailIndustryFilter.Outcome;
+
+class EmailIndustryFilterTest {
+    private static final Map<String, Outcome> LABELS = Map.of("IN", Outcome.INCLUDED, "OUT", Outcome.OTHER_INDUSTRY,
+            "UNKNOWN", Outcome.NOT_ENOUGH_INFORMATION, "AD", Outcome.PROMOTIONAL);
+    private final EmailIndustryFilter filter = new EmailIndustryFilter("");
+
+    record Sample(String label, String name, List<String> categories, String description) { }
+
+    /** Known mistakes on the hard set. A change here must be a deliberate trade, so it fails the test. */
+    private static final List<String> WRONGLY_EXCLUDED = List.of("Oakline Pay, LLC", "Sentry Peak",
+            "Halyard Quantum Security", "Greywater Systems", "Tally & Trust", "Hearsay");
+    private static final List<String> WRONGLY_INCLUDED = List.of("Robot Rumble", "Tender Hooks");
+
+    @Test void ordinaryCompaniesAreSortedCorrectly() throws IOException {
+        for (String set : List.of("tuning", "holdout")) {
+            for (Sample sample : samples(set)) {
+                assertThat(decide(sample).outcome()).as(sample.name()).isEqualTo(LABELS.get(sample.label()));
+            }
+        }
+    }
+
+    @Test void hardCasesMakeOnlyTheKnownMistakes() throws IOException {
+        List<String> excluded = new ArrayList<>();
+        List<String> included = new ArrayList<>();
+        for (Sample sample : samples("challenge")) {
+            boolean wanted = sample.label().equals("IN");
+            boolean actual = decide(sample).included();
+            if (wanted && !actual) excluded.add(sample.name());
+            if (!wanted && actual) included.add(sample.name());
+        }
+        assertThat(excluded).containsExactlyElementsOf(WRONGLY_EXCLUDED);
+        assertThat(included).containsExactlyElementsOf(WRONGLY_INCLUDED);
+    }
+
+    @Test void broadInterestWordsAreNotEnough() {
+        assertThat(filter.classify("Deskly", List.of("Software"),
+                List.of("A platform and marketplace application with workflow automation for enterprise teams.")).outcome())
+                .isEqualTo(Outcome.OTHER_INDUSTRY);
+    }
+
+    @Test void industryWordsOnlyMatchWholeWords() {
+        assertThat(filter.classify("Maintain", List.of(), List.of("Retail email tools that explain and obtain trails.")).outcome())
+                .isEqualTo(Outcome.OTHER_INDUSTRY);
+    }
+
+    @Test void industriesCanBeNarrowedAndUnknownNamesNeverWidenOrBreakThem() {
+        var onlyAi = new EmailIndustryFilter("ai, not-an-industry");
+        assertThat(onlyAi.industryLabels()).containsExactly("AI");
+        assertThat(onlyAi.classify("Wick", List.of(), List.of("Satellites that watch forest fires from orbit.")).included()).isFalse();
+        assertThat(filter.industryLabels()).hasSize(7);
+    }
+
+    @Test void deterministicAnalysisAddsNoEvidenceButAnAiAnalysisDoes() {
+        var company = new Company(1L, "Tamsin LLC", null, null,
+                "SEC-filed Regulation Crowdfunding issuer.", "Unknown", List.of("Reg CF"), null, null, List.of(),
+                40, 40, "", 1, null, null, false, false);
+        assertThat(filter.classify(company, analysis("DETERMINISTIC"), null).outcome()).isEqualTo(Outcome.NOT_ENOUGH_INFORMATION);
+        assertThat(filter.classify(company, analysis("HYBRID"), null).industries()).containsExactly("Space");
+        assertThat(filter.classify(company, null, "Tamsin: satellites for farmers").industries()).containsExactly("Space");
+    }
+
+    private static Analysis analysis(String origin) {
+        var analysis = mock(Analysis.class);
+        when(analysis.analysisOrigin()).thenReturn(origin);
+        when(analysis.sector()).thenReturn("Unknown");
+        when(analysis.summary()).thenReturn("Tamsin builds small satellites that measure soil moisture.");
+        return analysis;
+    }
+
+    private EmailIndustryFilter.Decision decide(Sample sample) {
+        return filter.classify(sample.name(), sample.categories(), List.of(sample.description()));
+    }
+
+    static List<Sample> samples(String set) throws IOException {
+        List<Sample> samples = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(EmailIndustryFilterTest.class
+                .getResourceAsStream("/email-industry-samples/" + set + ".tsv"), StandardCharsets.UTF_8))) {
+            for (String line : reader.lines().toList()) {
+                if (line.isBlank() || line.startsWith("#")) continue;
+                String[] cells = line.split("\t", -1);
+                samples.add(new Sample(cells[0], cells[1], List.of(cells[2].split(", ")), cells[3]));
+            }
+        }
+        return samples;
+    }
+}

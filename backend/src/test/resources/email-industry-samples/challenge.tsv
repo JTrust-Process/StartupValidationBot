@@ -1,0 +1,43 @@
+# Hard cases written after the word lists were final and scored once. Misses are kept, not tuned away.
+# expected	name	categories	description (all companies here are made up)
+IN	Oakline Pay, LLC	Reg CF	A tap-to-pay app that lets street vendors take cards on any phone.
+IN	Sentry Peak	Unknown	Perimeter towers that spot people and vehicles crossing remote terrain, sold to border agencies.
+IN	Bramble	Unknown	Bramble turns meeting recordings into tasks using LLMs.
+IN	Halyard Quantum Security	Unknown	Encryption hardware that will hold up against quantum computers.
+IN	Nimbus Yard	Unknown	Balloons and small spacecraft that give weather agencies better storm data.
+IN	Pocketfund	Finance	Round-up investing for teenagers, with parental controls and custody accounts.
+IN	Greywater Systems	Unknown	Software that lets one operator command fifty unmanned ground vehicles in combat.
+IN	Lumenforge	Unknown	We grow gallium oxide wafers for power electronics.
+IN	Tally & Trust	Unknown	Automated bookkeeping and tax filing for contractors.
+IN	Cobalt Reef	Unknown	Subsea inspection robots for offshore wind farms.
+IN	Hearsay	Unknown	Detects cloned voices and deepfake calls in real time for call centers.
+IN	Vaultless	Unknown	Data encryption and access control for healthcare records.
+IN	Scout Farm	Agriculture	Crop scouting with drones and machine learning.
+IN	Juno Bakery Robotics	Unknown	Robots that decorate cakes for supermarket bakeries.
+IN	Parcel & Peg	Unknown	Self-driving delivery carts for college campuses.
+IN	Lien Logic	Real Estate	AI that reads property records and finds title problems.
+IN	Starling Cards	Unknown	Corporate credit cards and spending controls for startups. Lending comes next year.
+IN	Ember Foundry	Unknown	A chip foundry service for university labs.
+OUT	Artisan AI Candles	Home	Hand-poured candles with scents named by AI.
+OUT	Rocket Kids Gym	Unknown	An indoor play gym with trampolines and birthday parties.
+OUT	Space Coast Brewing	Unknown	A brewery and taproom near the launch site.
+OUT	Shield Roofing	Unknown	Storm-damage roofing with a lifetime security guarantee.
+OUT	Chip's Cookies	Food	Chocolate chip cookies delivered warm.
+OUT	Robot Rumble	Entertainment	A live show where fans watch giant robots fight in arenas.
+OUT	Tender Hooks	Unknown	A dating app that uses AI prompts to break the ice.
+OUT	Bridge Loan Homes	Real Estate	Short-term loans to people renovating houses. Investors earn 9 percent.
+OUT	Wallet & Hide	Fashion	Leather wallets and belts made in Texas.
+OUT	Defenders of the Reef	Unknown	A documentary about divers protecting coral.
+OUT	Cadet Coffee	Unknown	Coffee roasted by veterans. A share of profits supports the military.
+OUT	Mint Condition	Collectibles	Fractional ownership of rare trading cards and sneakers through tokenized shares.
+OUT	Silicon Valley Vegan	Food	Plant-based burgers from the Bay Area.
+OUT	Solstice Solar	Energy	Rooftop solar with autonomous monitoring and no upfront payment.
+OUT	BriefBoard	Productivity	Notes, tasks and docs together. Works with ChatGPT and Claude.
+OUT	Orbit Gum	Food	Sugar-free gum in new flavors.
+OUT	Titan Fence	Unknown	Fences, gates and home security cameras installed in a day.
+OUT	Launchpad PR	Marketing	We help startups get press and grow their audience.
+OUT	Apex Drone Racing League	Sports	A sports league where pilots race drones in stadiums.
+OUT	Harbor Credit Counseling	Unknown	Coaching for families who want to pay off debt.
+UNKNOWN	Kettle Creek 7 LLC	Reg CF	SEC-filed Regulation Crowdfunding issuer.
+UNKNOWN	Vantora	Unknown	Vantora | Invest today
+AD	Grow your brand with us today	Marketing	Paid promotion for makers and founders.

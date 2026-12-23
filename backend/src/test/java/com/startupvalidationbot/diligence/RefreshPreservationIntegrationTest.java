@@ -350,7 +350,12 @@ class RefreshPreservationIntegrationTest {
         Offering offering = initial("Preferred Stock", "100000", "1050000", "2027-08-17");
         var first = diligence.savePacket(packet(offering, List.of()));
         DiligenceEmailSender sender = org.mockito.Mockito.mock(DiligenceEmailSender.class);
-        var notifications = new DiligenceNotificationService(diligence, sender, "fixture@example.com", "https://example.com/#/radar");
+        var eligibility = mock(com.startupvalidationbot.radar.notify.EmailEligibilityService.class);
+        when(eligibility.offering(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong()))
+                .thenReturn(new com.startupvalidationbot.radar.notify.EmailIndustryFilter.Decision(
+                        com.startupvalidationbot.radar.notify.EmailIndustryFilter.Outcome.INCLUDED, List.of("AI")));
+        var notifications = new DiligenceNotificationService(diligence, sender, "fixture@example.com",
+                "https://example.com/#/radar", eligibility);
         assertThat(notifications.queueNewConfirmed(offering, first)).isTrue();
         Offering refreshed = offerings.upsert(candidate(ACCESSION, "C", RetrievalQuality.INDEX_ONLY, null, null, null, null, null), weak()).offering();
         var next = diligence.find(first.id()).orElseThrow();

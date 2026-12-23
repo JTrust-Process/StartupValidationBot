@@ -1,5 +1,7 @@
 package com.startupvalidationbot.diligence.notification;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -10,24 +12,31 @@ import com.startupvalidationbot.offering.OfferingDomain.MatchStatus;
 import com.startupvalidationbot.offering.OfferingDomain.Offering;
 import com.startupvalidationbot.offering.OfferingDomain.Status;
 import com.startupvalidationbot.radar.ContentHash;
+import com.startupvalidationbot.radar.notify.EmailEligibilityService;
+import com.startupvalidationbot.radar.notify.EmailIndustryFilter.Decision;
 
 @Service
 public class DiligenceNotificationService {
+    private static final Logger log = LoggerFactory.getLogger(DiligenceNotificationService.class);
     private final DiligenceStore store;
     private final DiligenceEmailSender sender;
     private final String recipient;
     private final String appUrl;
+    private final EmailEligibilityService eligibility;
 
     public DiligenceNotificationService(DiligenceStore store, DiligenceEmailSender sender,
             @Value("${startup.intelligence.email-recipient:${deal.scout.email-recipient:}}") String recipient,
-            @Value("${radar.app-url:http://127.0.0.1:5173/#/radar}") String appUrl) {
+            @Value("${radar.app-url:http://127.0.0.1:5173/#/radar}") String appUrl,
+            EmailEligibilityService eligibility) {
         this.store = store; this.sender = sender; this.recipient = recipient == null ? "" : recipient.trim();
         this.appUrl = appUrl;
+        this.eligibility = eligibility;
     }
 
     public boolean queueReady(Packet packet) {
         if (recipient.isBlank()
-                || packet.status() != com.startupvalidationbot.diligence.DiligenceDomain.PacketStatus.READY) return false;
+                || packet.status() != com.startupvalidationbot.diligence.DiligenceDomain.PacketStatus.READY
+                || !belongsInEmail(packet)) return false;
         String fingerprint = ContentHash.sha256("DILIGENCE_READY|" + packet.offeringId());
         String subject = "Startup Intelligence - Diligence ready: " + packet.companyName();
         String disclaimer = "Research only. Not an investment recommendation.";
@@ -52,13 +61,19 @@ public class DiligenceNotificationService {
                 || offering.status() != Status.ACTIVE) return false;
         if (previous != null && previous.matchStatus() == MatchStatus.CONFIRMED
                 && java.util.Objects.equals(previous.accessionNumber(), offering.accessionNumber())) return false;
+        if (!belongsInEmail(packet)) return false;
         String fingerprint = ContentHash.sha256("NEW_CONFIRMED_OFFERING|ACTIVE|" + offering.id());
-        String subject = "Startup Intelligence - New confirmed offering: " + packet.companyName();
-        String text = packet.companyName() + " has a newly confirmed public Regulation Crowdfunding offering.\n\n"
-                + "Platform: " + value(packet.platform()) + "\nSecurity: " + value(packet.securityType())
+        FilingNotice notice = FilingNotice.of(offering.filingType());
+        String filing = "Latest SEC filing: " + (notice.known() ? "Form " + offering.filingType().trim() : "not established")
+                + (offering.filingDate() == null ? "" : ", filed " + offering.filingDate());
+        String subject = "Startup Intelligence - " + notice.heading() + ": " + packet.companyName();
+        String text = packet.companyName() + " " + notice.sentence() + "\n\n" + filing
+                + "\nPlatform: " + value(packet.platform()) + "\nSecurity: " + value(packet.securityType())
                 + "\nReview: " + reviewUrl(packet.id()) + "\n\nResearch only. Not an investment recommendation.";
-        String html = "<h1>New confirmed offering: " + escape(packet.companyName()) + "</h1><p>Platform: "
-                + escape(value(packet.platform())) + "</p><p>Security: " + escape(value(packet.securityType()))
+        String html = "<h1>" + notice.heading() + ": " + escape(packet.companyName()) + "</h1><p>"
+                + escape(packet.companyName()) + " " + notice.sentence() + "</p><p>" + escape(filing)
+                + "</p><p>Platform: " + escape(value(packet.platform())) + "</p><p>Security: "
+                + escape(value(packet.securityType()))
                 + "</p><p><a href=\"" + escape(reviewUrl(packet.id())) + "\">Review public evidence</a></p>"
                 + "<p>Research only. Not an investment recommendation.</p>";
         return store.queueNotification("NEW_CONFIRMED_OFFERING", "OFFERING", offering.id(), fingerprint,
@@ -67,7 +82,8 @@ public class DiligenceNotificationService {
 
     public boolean queueMaterialChange(PlatformCampaign previous, PlatformCampaign current, Packet packet) {
         if (recipient.isBlank() || !comparableBaseline(previous, current)
-                || !materiallyChanged(previous, current)) return false;
+                || !materiallyChanged(previous, current)
+                || !belongsInEmail(packet)) return false;
         String fingerprint = ContentHash.sha256("MATERIAL_OFFERING_CHANGE|" + current.offeringId() + "|"
                 + current.sourceFingerprint());
         String subject = "Startup Intelligence - Offering changed: " + packet.companyName();
@@ -93,6 +109,44 @@ public class DiligenceNotificationService {
     }
 
     public boolean configured() { return sender.configured() && !recipient.isBlank(); }
+
+    private boolean belongsInEmail(Packet packet) {
+        Decision decision = eligibility.offering(packet.radarCompanyId(), packet.offeringId());
+        if (!decision.included()) {
+            log.info("company_email_held companyId={} offeringId={} reason={}", packet.radarCompanyId(),
+                    packet.offeringId(), decision.outcome());
+        }
+        return decision.included();
+    }
+
+    /** Only an original Form C is a new deal. Amendments and updates belong to an existing one. */
+    private enum FilingNotice {
+        NEW("New confirmed offering", "has a newly confirmed public Regulation Crowdfunding offering."),
+        AMENDMENT("Existing offering, amended",
+                "amended an offering it had already filed. This is not a new deal, but it is new to your tracker."),
+        UPDATE("Existing offering, progress update",
+                "filed a progress update on an existing offering. This is not a new deal, but it is new to your tracker."),
+        UNKNOWN("Confirmed offering",
+                "has a confirmed public Regulation Crowdfunding offering. We could not tell if it is new.");
+
+        private final String heading;
+        private final String sentence;
+
+        FilingNotice(String heading, String sentence) { this.heading = heading; this.sentence = sentence; }
+        String heading() { return heading; }
+        String sentence() { return sentence; }
+        boolean known() { return this != UNKNOWN; }
+
+        static FilingNotice of(String form) {
+            return switch (form == null ? "" : form.trim().toUpperCase(java.util.Locale.ROOT)) {
+                case "C" -> NEW;
+                case "C/A" -> AMENDMENT;
+                case "C-U", "C-U/A" -> UPDATE;
+                default -> UNKNOWN;
+            };
+        }
+    }
+
     private String reviewUrl(long packetId) { return appUrl.replace("#/radar", "#/review/" + packetId); }
     private static boolean comparableBaseline(PlatformCampaign previous, PlatformCampaign current) {
         return previous != null && current != null

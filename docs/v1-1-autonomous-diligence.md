@@ -70,6 +70,22 @@ STARTUP_INTELLIGENCE_EMAIL_RECIPIENT=recipient@example.com
 STARTUP_INTELLIGENCE_EMAIL_SUBJECT_PREFIX=[STAGING]
 ```
 
+### Which companies reach email
+
+Company alerts and the weekly email only cover the industries in
+`backend/src/main/resources/email-industries.properties`. The app still shows every company.
+
+- To drop an industry without a code change, set `EMAIL_INDUSTRIES` on Fly to the keys to keep, for
+  example `ai,fintech,defense`. Blank means every industry in the file. Unknown keys are logged and ignored.
+- To add an industry or change its words, edit the file. `EmailIndustryFilterTest` scores the word lists
+  against labelled made-up companies in `backend/src/test/resources/email-industry-samples`.
+- A company with too little information to sort gets no alert. The weekly email says how many there were.
+  An alert held for this reason is not sent later, but a packet refreshed after the company has a
+  description can still appear in the weekly email.
+- Watchlist companies are not filtered by industry. They appear only if seen in the last seven days.
+- `New confirmed offering` is used only when the latest SEC filing is an original Form C. A first alert
+  based on a C/A or C-U says that it is an amendment or a progress update to an existing offering.
+
 Never prefix `RESEND_API_KEY` with `VITE_`. The sender uses a 20-second timeout, at most two attempts
 per send call, safe error messages, persisted Resend message IDs, and unique fingerprints. A Resend
 failure leaves the packet intact and the event retryable. Events cover new confirmed offerings,

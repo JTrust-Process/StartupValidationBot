@@ -299,6 +299,11 @@ public class RadarStore {
                 """, analysisMapper(), companyId, analysisType).stream().findFirst();
     }
 
+    /** The analysis shown for a company: a Deep Dive when there is one, otherwise the routine one. */
+    public Optional<Analysis> latestAnalysis(long companyId) {
+        return findLatestAnalysis(companyId, "DEEP_DIVE").or(() -> findLatestAnalysis(companyId, "RADAR"));
+    }
+
     public String latestSnapshotInputHash(long companyId) {
         return jdbc.queryForList("""
                 SELECT input_hash FROM radar_company_snapshots
@@ -451,8 +456,7 @@ public class RadarStore {
     public CompanyDetail getCompanyDetail(long companyId) {
         Company company = findCompany(companyId)
                 .orElseThrow(() -> new IllegalArgumentException("Radar company not found: " + companyId));
-        Analysis analysis = findLatestAnalysis(companyId, "DEEP_DIVE")
-                .or(() -> findLatestAnalysis(companyId, "RADAR")).orElse(null);
+        Analysis analysis = latestAnalysis(companyId).orElse(null);
         List<Snapshot> snapshots = jdbc.query("""
                 SELECT id, captured_at, notable_changes_json, snapshot_json
                 FROM radar_company_snapshots WHERE company_id = ? ORDER BY captured_at DESC LIMIT 20

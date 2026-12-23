@@ -1,0 +1,57 @@
+# Written after the first word lists and scored once: 1 of 24 wrongly excluded (Rampart ID), 1 of 25
+# wrongly included (Metric Meadow). Both were then fixed, so this set is now only a regression check.
+# expected	name	categories	description
+IN	Walbrook Pay	Reg CF	Walbrook Pay helps immigrants send money home with low-fee remittances.
+IN	Cinder Labs	Unknown	Cinder trains small language models that run on factory equipment.
+IN	Palisade Optics	Unknown	Night-vision optics and targeting sights for the military.
+IN	Gannet Space	Unknown	Reusable rocket engines for small launch vehicles.
+IN	Trustfall Security	Unknown	We test companies for weak spots by simulating phishing and network attacks.
+IN	Fieldhand	Agriculture	Robots that weed organic vegetable farms.
+IN	Lattice & Loom	Unknown	Gallium nitride power semiconductors for electric cars.
+IN	Penny Orchard	Finance	A payroll and banking app for hourly workers.
+IN	Sable Compute	Unknown	Rent spare GPUs for model training and inference.
+IN	Rampart ID	Unknown	Identity verification and fraud prevention for online lenders.
+IN	Corvid Air	Unknown	Unmanned aircraft that deliver blood and vaccines to rural clinics.
+IN	Mosaic Clear	Unknown	Trading infrastructure for tokenized private shares.
+IN	ReplyForge	Marketing	ReplyForge is an AI writing tool that publishes search-friendly articles for your site every day.
+IN	Hearthline Health	Health	Hearthline predicts falls in nursing homes using artificial intelligence and floor sensors.
+IN	Bastion Marine	Unknown	Underwater drones that find mines and guard harbors.
+IN	Arclight Materials	Unknown	Lightweight body armor and ballistic panels for soldiers and police.
+IN	Skylark Mobility	Unknown	An electric air taxi. Our eVTOL carries four people.
+IN	Plinth	Developer Tools	Encrypted secrets storage with access control for engineering teams.
+IN	Dovetail Treasury	SaaS	Treasury and lending tools for community banks.
+IN	Moonrake Mining	Unknown	Machines that extract water from lunar soil.
+IN	Kiln Circuit	Unknown	Printed circuit boards and custom chips, made in Ohio.
+IN	Waymark	Unknown	Self-driving forklifts for lumber yards.
+IN	ChefLogic	Unknown	Kitchen robots for restaurants that fry, flip and plate food.
+IN	Paxton Insure	Unknown	Insurtech for independent truckers.
+OUT	Two Rivers Tavern	Unknown	A neighborhood brewpub with live music and a big patio.
+OUT	Wren & Co.	Fashion	Handmade jewelry and leather goods.
+OUT	Pixel Parlor	Games	A game studio making a story game about life on Mars.
+OUT	Bluff City Lofts	Real Estate	A fund that buys small apartment buildings and pays investors monthly.
+OUT	Juniper Spa	Unknown	A day spa and salon with an online booking app.
+OUT	Peak Season	Travel	A site for booking ski lessons and equipment rental.
+OUT	Clover Creamery	Unknown	Small-batch ice cream with a payment plan for franchise owners.
+OUT	BoatSnacks	Unknown	On-demand food delivery to boats on the lake.
+OUT	Hopewell Hemp	Unknown	CBD gummies and hemp oil for relaxation.
+OUT	Studio Nine	Unknown	A studio space for dancers with classes every day.
+OUT	Nightjar Films	Unknown	A documentary series about a military chaplain.
+OUT	Rivet	Productivity	Shared inbox and calendar for small teams.
+OUT	SeatSwap	Unknown	Buy and sell concert tickets safely with fans you trust.
+OUT	Kindred Kids	Unknown	Wooden toys that teach counting. Our toy robot kit is the best seller.
+OUT	Fresh Coat	Unknown	A house painting company with crews in three states.
+OUT	GrainWorks	Unknown	Craft whiskey aged in used wine barrels, traded by collectors.
+OUT	OpenRow	Fitness	A rowing gym chain with 12 locations and a training app.
+OUT	TidyNest	Home	A cleaning service you can book in one tap. Secure payments by card.
+OUT	Metric Meadow	Analytics	See what changed in your traffic, search and revenue in one place. No new tracking script needed. It brings sources together, explains what matters and tells you where to focus next, then gives your AI agents read-only access through an API.
+OUT	Sunny Acres Farm	Agriculture	Pasture-raised eggs sold direct to families.
+OUT	Vista Critical Minerals	Unknown	An exploration company with antimony and tungsten claims.
+OUT	Regrow Bio	Health	A gene therapy company treating heart disease in dogs and people.
+OUT	Coil & Current	Unknown	Wireless charging pads for electric buses.
+OUT	Fanline	Sports	A social app where sports fans predict scores and win prizes.
+OUT	The Launch Pad	Unknown	A local event venue and party space for families.
+UNKNOWN	Norwood 24 LLC	Reg CF	SEC-filed Regulation Crowdfunding issuer.
+UNKNOWN	Ellery Group	Unknown	Invest in Ellery Group
+UNKNOWN	Zephyrine, Inc.	Unknown	-
+AD	Do you have something to sell	Unknown	Showcase your product to buyers. Limited time offer.
+AD	Promo Rocket	Marketing	Advertise your startup to potential customers. We feature your product in our newsletter.

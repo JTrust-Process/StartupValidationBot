@@ -73,7 +73,7 @@ public class DiligenceController {
         browserOnly(request); return store.diagnostics(notifications.configured());
     }
 
-    private static void browserOnly(HttpServletRequest request) {
+    static void browserOnly(HttpServletRequest request) {
         if ("WORKER_TOKEN".equals(request.getAttribute("radarAuthentication"))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Worker credentials are limited to Radar job execution");
         }

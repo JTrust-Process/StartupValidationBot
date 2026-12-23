@@ -195,6 +195,12 @@ class RadarBrowserAuthIntegrationTest {
     }
 
     @Test
+    void dealScreenPreviewIsOffByDefault() throws Exception {
+        MockCookie cookie = loginCookie("198.51.100.81");
+        mockMvc.perform(get("/api/radar/deal-screen").cookie(cookie)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void throttlesRepeatedInvalidPasswordsAndKeepsWorkerAuthSeparate() throws Exception {
         for (int attempt = 0; attempt < 5; attempt++) {
             mockMvc.perform(post("/api/radar/auth/login")

@@ -185,7 +185,7 @@ public final class ResearchTriage {
         try { return new BigDecimal(a).compareTo(new BigDecimal(b)) == 0; }
         catch (NumberFormatException error) { return false; }
     }
-    private static Lifecycle lifecycle(Input input, LocalDate today) {
+    static Lifecycle lifecycle(Input input, LocalDate today) {
         if ("WITHDRAWN".equals(input.offeringStatus()) || "WITHDRAWN".equals(input.filedLifecycle())) return Lifecycle.WITHDRAWN;
         if ("TERMINATED".equals(input.offeringStatus()) || "TERMINATED".equals(input.filedLifecycle())) return Lifecycle.TERMINATED;
         if (input.completed() || "COMPLETED".equals(input.filedLifecycle()) || "ENDED".equals(input.offeringStatus())
